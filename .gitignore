@@ -109,7 +109,7 @@ CMakeCache.txt
 CMakeFiles
 CMakeScripts
 Testing
-Makefile
+/Makefile
 cmake_install.cmake
 install_manifest.txt
 compile_commands.json
@@ -132,4 +132,20 @@ pom.xml.asc
 .lein-failures
 .nrepl-port
 .cpcache/
+
+### Project-specific
+# IDE
+.idea/
+*.iml
+projectFilesBackup/
+
+# Build artifacts in root
+/*.dylib
+/a.out
+/exports.txt
+/compile-flags.txt
+
+# C build artifacts
+src/c/*.o
+src/c/a.out
 

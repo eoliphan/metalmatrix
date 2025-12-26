@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+
+# Run Kaocha tests with FFM preview flags enabled
+# Usage: ./bin/kaocha [kaocha-args]
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+# Java 22+ FFM flags (FFM is final in Java 22+, no preview needed)
+JVM_OPTS="--enable-native-access=ALL-UNNAMED"
+
+exec clojure -J"$JVM_OPTS" -M:test -m kaocha.runner "$@"

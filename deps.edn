@@ -1,0 +1,14 @@
+{:paths   ["src/clojure" "src/java"
+           "target/classes"]
+ :deps    {org.clojure/clojure {:mvn/version "1.12.0"}
+           net.mikera/vectorz-clj       {:mvn/version "0.48.0"}
+           net.mikera/core.matrix       {:mvn/version "0.63.0"}
+           com.clojure-goes-fast/virgil {:mvn/version "0.2.1"}
+           net.bytebuddy/byte-buddy     {:mvn/version "1.15.11"}
+           insn/insn                    {:mvn/version "0.5.4"}}
+ :aliases {:dev   {:extra-paths ["src/dev"]}
+           :build {:deps       {io.github.clojure/tools.build {:mvn/version "0.10.6"}}
+                   :ns-default build}
+           :test  {:extra-deps  {lambdaisland/kaocha {:mvn/version "1.91.1392"}
+                                 org.clojure/test.check {:mvn/version "1.1.1"}}
+                   :extra-paths ["test/clojure"]}}}

@@ -1,0 +1,5 @@
+-framework
+Foundation
+-framework
+Accelerate
+-DACCELERATE_NEW_LAPACK

@@ -1,0 +1,20 @@
+#kaocha/v1
+{:tests [{:id :unit
+          :test-paths ["test/clojure"]
+          :source-paths ["src/clojure"]
+          :ns-patterns [".*-test$"]}]
+
+ :plugins [:kaocha.plugin/profiling
+           :kaocha.plugin/print-invocations]
+
+ :reporter [kaocha.report/dots]
+
+ :color? true
+
+ :fail-fast? false
+
+ ;; Watch mode configuration
+ :watch {:directories ["src/clojure" "test/clojure"]}
+
+ ;; JVM options for FFM preview features
+ :kaocha/bindings {kaocha.stacktrace/*stacktrace-filters* ["java." "clojure." "kaocha."]}}
