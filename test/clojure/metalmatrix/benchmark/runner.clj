@@ -16,6 +16,7 @@
   (:require [metalmatrix.benchmark.criterium :as crit]
             [metalmatrix.benchmark.history :as history]
             [metalmatrix.benchmark.thresholds :as thresh]
+            [metalmatrix.core]  ;; Register :accelerate implementation
             [clojure.string :as str]
             [clojure.tools.cli :refer [parse-opts]])
   (:gen-class))
@@ -72,7 +73,9 @@
         "Options:"
         options-summary
         ""
-        "Operations: dot, nrm2, add, sub, mul, scale, mmul, transpose, determinant, inverse"
+        "Operations:"
+        "  Phase 1: construct, access, mutate, clone, convert (foundational)"
+        "  Phase 2: dot, nrm2, add, sub, mul, scale, mmul, transpose, determinant, inverse"
         "Sizes: small (10x10), medium (100x100), large (500x500), xlarge (1000x1000)"
         ""
         "Examples:"
@@ -87,8 +90,9 @@
 ;; -----------------------------------------------------------------------------
 
 (def default-operations
-  "Default set of operations to benchmark."
-  #{:dot :add :mmul :transpose})
+  "Default set of operations to benchmark.
+   Phase 1 ops are foundational, Phase 2+ ops require BLAS."
+  #{:construct :access :clone :convert})  ;; Phase 1 defaults
 
 (def default-sizes
   "Default set of sizes to benchmark."

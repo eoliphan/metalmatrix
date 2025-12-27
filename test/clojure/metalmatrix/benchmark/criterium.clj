@@ -118,10 +118,81 @@
   [size]
   (m/matrix (vec (repeatedly size rand))))
 
+;; Helper to create random nested vector data (not a matrix yet)
+(defn random-nested-vectors
+  "Create random nested vectors (raw data, not a matrix)."
+  [rows cols]
+  (vec (repeatedly rows #(vec (repeatedly cols rand)))))
+
 ;; Operation setup and benchmark functions
 (def operations
-  "Map of operation keywords to {:setup setup-fn :op op-fn} maps."
-  {:dot
+  "Map of operation keywords to {:setup setup-fn :op op-fn} maps.
+
+   Phase 1 operations (:construct, :access, :mutate, :clone, :convert)
+   test foundational matrix operations.
+
+   Phase 2+ operations (:dot, :mmul, :add, etc.) test BLAS-accelerated
+   math operations."
+
+  {;; -------------------------------------------------------------------------
+   ;; Phase 1: Foundational Operations
+   ;; -------------------------------------------------------------------------
+
+   :construct
+   {:setup (fn [{:keys [dims]}]
+             (let [[r c] dims]
+               {:data (random-nested-vectors r c)}))
+    :op (fn [{:keys [data]}] #(m/matrix data))
+    :description "Matrix construction from nested vectors"
+    :phase 1}
+
+   :access
+   {:setup (fn [{:keys [dims]}]
+             (let [[r c] dims
+                   mat (random-matrix r c)
+                   ;; Pre-generate 100 random index pairs for access
+                   indices (vec (repeatedly 100 #(vector (rand-int r) (rand-int c))))]
+               {:mat mat :indices indices :r r :c c}))
+    :op (fn [{:keys [mat indices]}]
+          #(doseq [[i j] indices]
+             (m/mget mat i j)))
+    :description "Random element access (100 accesses)"
+    :phase 1}
+
+   :mutate
+   {:setup (fn [{:keys [dims]}]
+             (let [[r c] dims
+                   mat (random-matrix r c)
+                   ;; Pre-generate 100 random mutations
+                   mutations (vec (repeatedly 100 #(vector (rand-int r) (rand-int c) (rand))))]
+               {:mat mat :mutations mutations}))
+    :op (fn [{:keys [mat mutations]}]
+          #(doseq [[i j v] mutations]
+             (m/mset! mat i j v)))
+    :description "Random element mutation (100 mutations)"
+    :phase 1}
+
+   :clone
+   {:setup (fn [{:keys [dims]}]
+             (let [[r c] dims]
+               {:mat (random-matrix r c)}))
+    :op (fn [{:keys [mat]}] #(m/clone mat))
+    :description "Matrix cloning"
+    :phase 1}
+
+   :convert
+   {:setup (fn [{:keys [dims]}]
+             (let [[r c] dims]
+               {:mat (random-matrix r c)}))
+    :op (fn [{:keys [mat]}] #(m/to-nested-vectors mat))
+    :description "Convert to nested vectors"
+    :phase 1}
+
+   ;; -------------------------------------------------------------------------
+   ;; Phase 2+: BLAS Operations
+   ;; -------------------------------------------------------------------------
+
+   :dot
    {:setup (fn [{:keys [vector-size]}]
              {:a (random-vector vector-size)
               :b (random-vector vector-size)})
