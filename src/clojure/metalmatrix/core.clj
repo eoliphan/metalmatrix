@@ -37,6 +37,8 @@
    [metalmatrix.impl.protocols.functional]
    ;; Equality operations (matrix-equals, matrix-equals-epsilon)
    [metalmatrix.impl.protocols.equality]
+   ;; Linear algebra operations (LU decomposition)
+   [metalmatrix.impl.protocols.linear-algebra]
    ;; Base types and constructors
    [metalmatrix.impl.base :as base]
    ;; core.matrix implementation registry

@@ -850,6 +850,582 @@ public class MethodHandles {
         vvfabs().invokeExact(result, x, n);
     }
 
+
+    // ========== LAPACK Functions ==========
+    // LAPACK routines use Fortran calling conventions - all parameters are pointers
+
+    // ========== dgetrf_ ==========
+    // void dgetrf_(int* M, int* N, double* A, int* LDA, int* IPIV, int* INFO)
+    // Computes LU factorization with partial pivoting: P*A = L*U
+    // - M: number of rows
+    // - N: number of columns
+    // - A: input matrix (column-major), output contains L and U packed
+    // - LDA: leading dimension of A
+    // - IPIV: output pivot indices array (size min(M,N))
+    // - INFO: 0=success, <0=invalid arg at position |INFO|, >0=singular (U(i,i)=0 at i=INFO)
+
+    private static volatile MethodHandle dgetrfHandle;
+
+    private static final FunctionDescriptor DGETRF_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // M: int* (number of rows)
+        ValueLayout.ADDRESS,        // N: int* (number of columns)
+        ValueLayout.ADDRESS,        // A: double* (matrix, column-major)
+        ValueLayout.ADDRESS,        // LDA: int* (leading dimension)
+        ValueLayout.ADDRESS,        // IPIV: int* (pivot indices output)
+        ValueLayout.ADDRESS         // INFO: int* (result status)
+    );
+
+    public static MethodHandle dgetrf() {
+        if (dgetrfHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (dgetrfHandle == null) {
+                    dgetrfHandle = AccelerateLoader.downcall("dgetrf_", DGETRF_DESC);
+                }
+            }
+        }
+        return dgetrfHandle;
+    }
+
+    /**
+     * Compute LU factorization with partial pivoting: P*A = L*U
+     * 
+     * The matrix A is modified in place to contain L (below diagonal, unit diagonal implied)
+     * and U (diagonal and above). The pivot indices are returned in ipiv.
+     * 
+     * @param m     Number of rows of A (MemorySegment containing int)
+     * @param n     Number of columns of A (MemorySegment containing int)
+     * @param a     Matrix A (MemorySegment, column-major) - modified in place
+     * @param lda   Leading dimension of A (MemorySegment containing int)
+     * @param ipiv  Pivot indices output (MemorySegment containing int[min(m,n)])
+     * @param info  Result status (MemorySegment containing int): 0=success, <0=invalid arg, >0=singular
+     */
+    public static void callDgetrf(MemorySegment m, MemorySegment n, MemorySegment a,
+                                   MemorySegment lda, MemorySegment ipiv, MemorySegment info) throws Throwable {
+        dgetrf().invokeExact(m, n, a, lda, ipiv, info);
+    }
+
+    // =============================================================================
+    // LAPACK dgeqrf_ - QR Factorization (computes QR, stores Q as Householder reflectors)
+    // =============================================================================
+
+    private static volatile MethodHandle dgeqrfHandle;
+
+    private static final FunctionDescriptor DGEQRF_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // M: int* (number of rows)
+        ValueLayout.ADDRESS,        // N: int* (number of columns)
+        ValueLayout.ADDRESS,        // A: double* (matrix, column-major; on output contains R and Householder vectors)
+        ValueLayout.ADDRESS,        // LDA: int* (leading dimension of A)
+        ValueLayout.ADDRESS,        // TAU: double* (scalar factors of Householder reflectors, length min(M,N))
+        ValueLayout.ADDRESS,        // WORK: double* (workspace)
+        ValueLayout.ADDRESS,        // LWORK: int* (workspace size, -1 for query)
+        ValueLayout.ADDRESS         // INFO: int* (result status)
+    );
+
+    public static MethodHandle dgeqrf() {
+        if (dgeqrfHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (dgeqrfHandle == null) {
+                    dgeqrfHandle = AccelerateLoader.downcall("dgeqrf_", DGEQRF_DESC);
+                }
+            }
+        }
+        return dgeqrfHandle;
+    }
+
+    /**
+     * Compute QR factorization: A = Q*R
+     * 
+     * The matrix A is modified in place. The upper triangle contains R.
+     * The elements below the diagonal, together with TAU, represent Q as
+     * a product of min(M,N) Householder reflectors.
+     * 
+     * @param m     Number of rows of A (MemorySegment containing int)
+     * @param n     Number of columns of A (MemorySegment containing int)
+     * @param a     Matrix A (MemorySegment, column-major) - modified in place
+     * @param lda   Leading dimension of A (MemorySegment containing int)
+     * @param tau   Scalar factors of Householder reflectors (MemorySegment, length min(m,n))
+     * @param work  Workspace (MemorySegment)
+     * @param lwork Workspace size (MemorySegment containing int), -1 for query
+     * @param info  Result status (MemorySegment containing int): 0=success, <0=invalid arg
+     */
+    public static void callDgeqrf(MemorySegment m, MemorySegment n, MemorySegment a,
+                                   MemorySegment lda, MemorySegment tau, MemorySegment work,
+                                   MemorySegment lwork, MemorySegment info) throws Throwable {
+        dgeqrf().invokeExact(m, n, a, lda, tau, work, lwork, info);
+    }
+
+    // =============================================================================
+    // LAPACK dorgqr_ - Generate Q from Householder reflectors
+    // =============================================================================
+
+    private static volatile MethodHandle dorgqrHandle;
+
+    private static final FunctionDescriptor DORGQR_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // M: int* (number of rows of Q)
+        ValueLayout.ADDRESS,        // N: int* (number of columns of Q to generate, N <= M)
+        ValueLayout.ADDRESS,        // K: int* (number of reflectors, K <= N)
+        ValueLayout.ADDRESS,        // A: double* (input: Householder vectors from dgeqrf, output: Q)
+        ValueLayout.ADDRESS,        // LDA: int* (leading dimension of A)
+        ValueLayout.ADDRESS,        // TAU: double* (scalar factors from dgeqrf)
+        ValueLayout.ADDRESS,        // WORK: double* (workspace)
+        ValueLayout.ADDRESS,        // LWORK: int* (workspace size, -1 for query)
+        ValueLayout.ADDRESS         // INFO: int* (result status)
+    );
+
+    public static MethodHandle dorgqr() {
+        if (dorgqrHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (dorgqrHandle == null) {
+                    dorgqrHandle = AccelerateLoader.downcall("dorgqr_", DORGQR_DESC);
+                }
+            }
+        }
+        return dorgqrHandle;
+    }
+
+    /**
+     * Generate explicit Q matrix from Householder reflectors produced by dgeqrf.
+     * 
+     * @param m     Number of rows of Q (MemorySegment containing int)
+     * @param n     Number of columns of Q to generate (MemorySegment containing int), n <= m
+     * @param k     Number of Householder reflectors (MemorySegment containing int), k <= n
+     * @param a     Input: Householder vectors from dgeqrf, Output: Q (MemorySegment, column-major)
+     * @param lda   Leading dimension of A (MemorySegment containing int)
+     * @param tau   Scalar factors from dgeqrf (MemorySegment)
+     * @param work  Workspace (MemorySegment)
+     * @param lwork Workspace size (MemorySegment containing int), -1 for query
+     * @param info  Result status (MemorySegment containing int): 0=success, <0=invalid arg
+     */
+    public static void callDorgqr(MemorySegment m, MemorySegment n, MemorySegment k,
+                                   MemorySegment a, MemorySegment lda, MemorySegment tau,
+                                   MemorySegment work, MemorySegment lwork, MemorySegment info) throws Throwable {
+        dorgqr().invokeExact(m, n, k, a, lda, tau, work, lwork, info);
+    }
+
+    // =========================================================================
+    // LAPACK dpotrf_ - Cholesky Factorization
+    // =========================================================================
+
+    // dpotrf_(UPLO, N, A, LDA, INFO)
+    // UPLO: 'U' for upper, 'L' for lower triangular
+    // N: order of matrix A
+    // A: on entry, symmetric positive definite matrix; on exit, Cholesky factor
+    // LDA: leading dimension of A
+    // INFO: 0 = success, <0 = invalid arg, >0 = not positive definite
+    private static final FunctionDescriptor DPOTRF_DESC = FunctionDescriptor.ofVoid(
+            ValueLayout.ADDRESS,        // UPLO: char* (single byte)
+            ValueLayout.ADDRESS,        // N: int*
+            ValueLayout.ADDRESS,        // A: double*
+            ValueLayout.ADDRESS,        // LDA: int*
+            ValueLayout.ADDRESS         // INFO: int*
+    );
+
+    private static volatile MethodHandle dpotrfHandle;
+
+    public static MethodHandle dpotrf() {
+        if (dpotrfHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (dpotrfHandle == null) {
+                    dpotrfHandle = AccelerateLoader.downcall("dpotrf_", DPOTRF_DESC);
+                }
+            }
+        }
+        return dpotrfHandle;
+    }
+
+    /**
+     * Cholesky factorization of a symmetric positive-definite matrix.
+     * Computes A = L*L^T (if uplo='L') or A = U^T*U (if uplo='U').
+     *
+     * @param uplo  'U' for upper triangular, 'L' for lower triangular (MemorySegment, 1 byte)
+     * @param n     Order of matrix A (MemorySegment, int*)
+     * @param a     Matrix A, on exit contains L or U (MemorySegment, column-major)
+     * @param lda   Leading dimension of A (MemorySegment, int*)
+     * @param info  Result code: 0=success, <0=invalid arg, >0=not positive definite (MemorySegment, int*)
+     */
+    public static void callDpotrf(MemorySegment uplo, MemorySegment n,
+                                  MemorySegment a, MemorySegment lda,
+                                  MemorySegment info) throws Throwable {
+        dpotrf().invokeExact(uplo, n, a, lda, info);
+    }
+
+    // ========== LAPACK dgesdd_ - SVD (Divide and Conquer) ==========
+    // void dgesdd_(char* JOBZ, int* M, int* N, double* A, int* LDA,
+    //              double* S, double* U, int* LDU, double* VT, int* LDVT,
+    //              double* WORK, int* LWORK, int* IWORK, int* INFO)
+    // Computes SVD of a general M-by-N matrix A using divide-and-conquer.
+    // A = U * SIGMA * V^T
+
+    private static final FunctionDescriptor DGESDD_DESC = FunctionDescriptor.ofVoid(
+            ValueLayout.ADDRESS,        // JOBZ: char* ('A'=all, 'S'=economy, 'O'=overwrite, 'N'=none)
+            ValueLayout.ADDRESS,        // M: int*
+            ValueLayout.ADDRESS,        // N: int*
+            ValueLayout.ADDRESS,        // A: double* (M x N matrix, column-major)
+            ValueLayout.ADDRESS,        // LDA: int*
+            ValueLayout.ADDRESS,        // S: double* (min(M,N) singular values)
+            ValueLayout.ADDRESS,        // U: double* (M x M or M x min(M,N) depending on JOBZ)
+            ValueLayout.ADDRESS,        // LDU: int*
+            ValueLayout.ADDRESS,        // VT: double* (N x N or min(M,N) x N depending on JOBZ)
+            ValueLayout.ADDRESS,        // LDVT: int*
+            ValueLayout.ADDRESS,        // WORK: double* (workspace)
+            ValueLayout.ADDRESS,        // LWORK: int* (-1 for query, else workspace size)
+            ValueLayout.ADDRESS,        // IWORK: int* (integer workspace, size 8*min(M,N))
+            ValueLayout.ADDRESS         // INFO: int*
+    );
+
+    private static volatile MethodHandle dgesddHandle;
+
+    public static MethodHandle dgesdd() {
+        if (dgesddHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (dgesddHandle == null) {
+                    dgesddHandle = AccelerateLoader.downcall("dgesdd_", DGESDD_DESC);
+                }
+            }
+        }
+        return dgesddHandle;
+    }
+
+    /**
+     * SVD decomposition using divide-and-conquer algorithm.
+     * Computes A = U * SIGMA * V^T where SIGMA is diagonal with singular values.
+     *
+     * @param jobz  'A'=all singular vectors, 'S'=economy, 'O'=overwrite, 'N'=none (MemorySegment, 1 byte)
+     * @param m     Number of rows of A (MemorySegment, int*)
+     * @param n     Number of columns of A (MemorySegment, int*)
+     * @param a     Matrix A, destroyed on exit (MemorySegment, column-major)
+     * @param lda   Leading dimension of A (MemorySegment, int*)
+     * @param s     Singular values in decreasing order (MemorySegment, min(m,n) doubles)
+     * @param u     Left singular vectors (MemorySegment, column-major)
+     * @param ldu   Leading dimension of U (MemorySegment, int*)
+     * @param vt    Right singular vectors transposed (MemorySegment, column-major)
+     * @param ldvt  Leading dimension of VT (MemorySegment, int*)
+     * @param work  Workspace array (MemorySegment, doubles)
+     * @param lwork Workspace size, -1 for query (MemorySegment, int*)
+     * @param iwork Integer workspace (MemorySegment, 8*min(m,n) ints)
+     * @param info  Result code: 0=success (MemorySegment, int*)
+     */
+    public static void callDgesdd(MemorySegment jobz, MemorySegment m, MemorySegment n,
+                                  MemorySegment a, MemorySegment lda,
+                                  MemorySegment s, MemorySegment u, MemorySegment ldu,
+                                  MemorySegment vt, MemorySegment ldvt,
+                                  MemorySegment work, MemorySegment lwork,
+                                  MemorySegment iwork, MemorySegment info) throws Throwable {
+        dgesdd().invokeExact(jobz, m, n, a, lda, s, u, ldu, vt, ldvt, work, lwork, iwork, info);
+    }
+
+    // ========== LAPACK dgeev_ - Eigenvalue Decomposition ==========
+    // void dgeev_(char* JOBVL, char* JOBVR, int* N, double* A, int* LDA,
+    //             double* WR, double* WI, double* VL, int* LDVL,
+    //             double* VR, int* LDVR, double* WORK, int* LWORK, int* INFO)
+    // Computes eigenvalues and optionally eigenvectors of a general N-by-N matrix.
+
+    private static final FunctionDescriptor DGEEV_DESC = FunctionDescriptor.ofVoid(
+            ValueLayout.ADDRESS,        // JOBVL: char* ('N'=no left eigenvectors, 'V'=compute)
+            ValueLayout.ADDRESS,        // JOBVR: char* ('N'=no right eigenvectors, 'V'=compute)
+            ValueLayout.ADDRESS,        // N: int*
+            ValueLayout.ADDRESS,        // A: double* (N x N matrix, column-major, destroyed)
+            ValueLayout.ADDRESS,        // LDA: int*
+            ValueLayout.ADDRESS,        // WR: double* (real parts of eigenvalues, N doubles)
+            ValueLayout.ADDRESS,        // WI: double* (imaginary parts of eigenvalues, N doubles)
+            ValueLayout.ADDRESS,        // VL: double* (left eigenvectors, N x N if JOBVL='V')
+            ValueLayout.ADDRESS,        // LDVL: int*
+            ValueLayout.ADDRESS,        // VR: double* (right eigenvectors, N x N if JOBVR='V')
+            ValueLayout.ADDRESS,        // LDVR: int*
+            ValueLayout.ADDRESS,        // WORK: double* (workspace)
+            ValueLayout.ADDRESS,        // LWORK: int* (-1 for query)
+            ValueLayout.ADDRESS         // INFO: int*
+    );
+
+    private static volatile MethodHandle dgeevHandle;
+
+    public static MethodHandle dgeev() {
+        if (dgeevHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (dgeevHandle == null) {
+                    dgeevHandle = AccelerateLoader.downcall("dgeev_", DGEEV_DESC);
+                }
+            }
+        }
+        return dgeevHandle;
+    }
+
+    /**
+     * Eigenvalue decomposition of a general N-by-N matrix.
+     * Computes eigenvalues and optionally left and/or right eigenvectors.
+     *
+     * @param jobvl 'N'=no left eigenvectors, 'V'=compute left eigenvectors
+     * @param jobvr 'N'=no right eigenvectors, 'V'=compute right eigenvectors
+     * @param n     Order of matrix A (N x N)
+     * @param a     Matrix A, destroyed on exit
+     * @param lda   Leading dimension of A
+     * @param wr    Real parts of eigenvalues (N doubles)
+     * @param wi    Imaginary parts of eigenvalues (N doubles)
+     * @param vl    Left eigenvectors if jobvl='V'
+     * @param ldvl  Leading dimension of VL
+     * @param vr    Right eigenvectors if jobvr='V'
+     * @param ldvr  Leading dimension of VR
+     * @param work  Workspace array
+     * @param lwork Workspace size, -1 for query
+     * @param info  Result code: 0=success
+     */
+    public static void callDgeev(MemorySegment jobvl, MemorySegment jobvr,
+                                 MemorySegment n, MemorySegment a, MemorySegment lda,
+                                 MemorySegment wr, MemorySegment wi,
+                                 MemorySegment vl, MemorySegment ldvl,
+                                 MemorySegment vr, MemorySegment ldvr,
+                                 MemorySegment work, MemorySegment lwork,
+                                 MemorySegment info) throws Throwable {
+        dgeev().invokeExact(jobvl, jobvr, n, a, lda, wr, wi, vl, ldvl, vr, ldvr, work, lwork, info);
+    }
+
+    // ========== LAPACK dsyev_ - Symmetric Eigenvalue Decomposition ==========
+    // void dsyev_(char* JOBZ, char* UPLO, int* N, double* A, int* LDA,
+    //             double* W, double* WORK, int* LWORK, int* INFO)
+    // Computes all eigenvalues and optionally eigenvectors of a symmetric matrix.
+
+    private static final FunctionDescriptor DSYEV_DESC = FunctionDescriptor.ofVoid(
+            ValueLayout.ADDRESS,        // JOBZ: char* ('N'=eigenvalues only, 'V'=eigenvalues+eigenvectors)
+            ValueLayout.ADDRESS,        // UPLO: char* ('U'=upper, 'L'=lower)
+            ValueLayout.ADDRESS,        // N: int*
+            ValueLayout.ADDRESS,        // A: double* (N x N symmetric matrix, column-major)
+            ValueLayout.ADDRESS,        // LDA: int*
+            ValueLayout.ADDRESS,        // W: double* (eigenvalues in ascending order, N doubles)
+            ValueLayout.ADDRESS,        // WORK: double* (workspace)
+            ValueLayout.ADDRESS,        // LWORK: int* (-1 for query)
+            ValueLayout.ADDRESS         // INFO: int*
+    );
+
+    private static volatile MethodHandle dsyevHandle;
+
+    public static MethodHandle dsyev() {
+        if (dsyevHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (dsyevHandle == null) {
+                    dsyevHandle = AccelerateLoader.downcall("dsyev_", DSYEV_DESC);
+                }
+            }
+        }
+        return dsyevHandle;
+    }
+
+    /**
+     * Symmetric eigenvalue decomposition.
+     * Computes all eigenvalues and optionally eigenvectors of a real symmetric matrix.
+     * Eigenvalues are always real for symmetric matrices.
+     *
+     * @param jobz  'N'=eigenvalues only, 'V'=eigenvalues and eigenvectors
+     * @param uplo  'U'=upper triangle stored, 'L'=lower triangle stored
+     * @param n     Order of matrix A (N x N)
+     * @param a     Symmetric matrix A; on exit, eigenvectors if jobz='V'
+     * @param lda   Leading dimension of A
+     * @param w     Eigenvalues in ascending order (N doubles)
+     * @param work  Workspace array
+     * @param lwork Workspace size, -1 for query
+     * @param info  Result code: 0=success
+     */
+    public static void callDsyev(MemorySegment jobz, MemorySegment uplo,
+                                 MemorySegment n, MemorySegment a, MemorySegment lda,
+                                 MemorySegment w, MemorySegment work, MemorySegment lwork,
+                                 MemorySegment info) throws Throwable {
+        dsyev().invokeExact(jobz, uplo, n, a, lda, w, work, lwork, info);
+    }
+
+    // ========== LAPACK dgesv_ - Linear System Solver ==========
+    // void dgesv_(int* N, int* NRHS, double* A, int* LDA, int* IPIV,
+    //             double* B, int* LDB, int* INFO)
+    // Solves A*X = B for X, where A is N-by-N and B is N-by-NRHS.
+
+    private static final FunctionDescriptor DGESV_DESC = FunctionDescriptor.ofVoid(
+            ValueLayout.ADDRESS,        // N: int*
+            ValueLayout.ADDRESS,        // NRHS: int* (number of right-hand sides)
+            ValueLayout.ADDRESS,        // A: double* (N x N matrix, column-major, destroyed)
+            ValueLayout.ADDRESS,        // LDA: int*
+            ValueLayout.ADDRESS,        // IPIV: int* (pivot indices, N ints)
+            ValueLayout.ADDRESS,        // B: double* (N x NRHS, on exit contains solution X)
+            ValueLayout.ADDRESS,        // LDB: int*
+            ValueLayout.ADDRESS         // INFO: int*
+    );
+
+    private static volatile MethodHandle dgesvHandle;
+
+    public static MethodHandle dgesv() {
+        if (dgesvHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (dgesvHandle == null) {
+                    dgesvHandle = AccelerateLoader.downcall("dgesv_", DGESV_DESC);
+                }
+            }
+        }
+        return dgesvHandle;
+    }
+
+    /**
+     * Solves the linear system A*X = B using LU decomposition with partial pivoting.
+     *
+     * @param n     Order of matrix A (N x N)
+     * @param nrhs  Number of right-hand sides (columns in B)
+     * @param a     Matrix A, destroyed on exit (contains LU factors)
+     * @param lda   Leading dimension of A
+     * @param ipiv  Pivot indices (N ints)
+     * @param b     Right-hand side matrix B; on exit contains solution X
+     * @param ldb   Leading dimension of B
+     * @param info  Result code: 0=success, <0=invalid arg, >0=singular matrix
+     */
+    public static void callDgesv(MemorySegment n, MemorySegment nrhs,
+                                 MemorySegment a, MemorySegment lda, MemorySegment ipiv,
+                                 MemorySegment b, MemorySegment ldb,
+                                 MemorySegment info) throws Throwable {
+        dgesv().invokeExact(n, nrhs, a, lda, ipiv, b, ldb, info);
+    }
+
+    // ========== LAPACK dgels_ - Least Squares Solver ==========
+    // void dgels_(char* TRANS, int* M, int* N, int* NRHS, double* A, int* LDA,
+    //             double* B, int* LDB, double* WORK, int* LWORK, int* INFO)
+    // Solves overdetermined or underdetermined linear systems using QR or LQ.
+
+    private static final FunctionDescriptor DGELS_DESC = FunctionDescriptor.ofVoid(
+            ValueLayout.ADDRESS,        // TRANS: char* ('N'=no transpose, 'T'=transpose)
+            ValueLayout.ADDRESS,        // M: int*
+            ValueLayout.ADDRESS,        // N: int*
+            ValueLayout.ADDRESS,        // NRHS: int*
+            ValueLayout.ADDRESS,        // A: double* (M x N matrix, destroyed)
+            ValueLayout.ADDRESS,        // LDA: int*
+            ValueLayout.ADDRESS,        // B: double* (max(M,N) x NRHS, contains solution on exit)
+            ValueLayout.ADDRESS,        // LDB: int*
+            ValueLayout.ADDRESS,        // WORK: double* (workspace)
+            ValueLayout.ADDRESS,        // LWORK: int* (-1 for query)
+            ValueLayout.ADDRESS         // INFO: int*
+    );
+
+    private static volatile MethodHandle dgelsHandle;
+
+    public static MethodHandle dgels() {
+        if (dgelsHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (dgelsHandle == null) {
+                    dgelsHandle = AccelerateLoader.downcall("dgels_", DGELS_DESC);
+                }
+            }
+        }
+        return dgelsHandle;
+    }
+
+    /**
+     * Solves overdetermined or underdetermined linear systems.
+     * For M >= N (overdetermined): minimizes ||B - A*X||_2
+     * For M < N (underdetermined): finds minimum norm solution
+     *
+     * @param trans 'N'=solve A*X=B, 'T'=solve A^T*X=B
+     * @param m     Number of rows of A
+     * @param n     Number of columns of A
+     * @param nrhs  Number of right-hand sides
+     * @param a     Matrix A, destroyed on exit
+     * @param lda   Leading dimension of A
+     * @param b     Right-hand side; on exit, first N rows contain solution (if M>=N)
+     * @param ldb   Leading dimension of B
+     * @param work  Workspace array
+     * @param lwork Workspace size, -1 for query
+     * @param info  Result code: 0=success
+     */
+    public static void callDgels(MemorySegment trans, MemorySegment m, MemorySegment n,
+                                 MemorySegment nrhs, MemorySegment a, MemorySegment lda,
+                                 MemorySegment b, MemorySegment ldb,
+                                 MemorySegment work, MemorySegment lwork,
+                                 MemorySegment info) throws Throwable {
+        dgels().invokeExact(trans, m, n, nrhs, a, lda, b, ldb, work, lwork, info);
+    }
+
+    // ========== LAPACK dgetri_ - Matrix Inverse ==========
+    // void dgetri_(int* N, double* A, int* LDA, int* IPIV,
+    //              double* WORK, int* LWORK, int* INFO)
+    // Computes the inverse of a matrix using LU factorization from dgetrf.
+
+    private static final FunctionDescriptor DGETRI_DESC = FunctionDescriptor.ofVoid(
+            ValueLayout.ADDRESS,        // N: int*
+            ValueLayout.ADDRESS,        // A: double* (N x N, contains LU on entry, inverse on exit)
+            ValueLayout.ADDRESS,        // LDA: int*
+            ValueLayout.ADDRESS,        // IPIV: int* (pivot indices from dgetrf)
+            ValueLayout.ADDRESS,        // WORK: double* (workspace)
+            ValueLayout.ADDRESS,        // LWORK: int* (-1 for query)
+            ValueLayout.ADDRESS         // INFO: int*
+    );
+
+    private static volatile MethodHandle dgetriHandle;
+
+    public static MethodHandle dgetri() {
+        if (dgetriHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (dgetriHandle == null) {
+                    dgetriHandle = AccelerateLoader.downcall("dgetri_", DGETRI_DESC);
+                }
+            }
+        }
+        return dgetriHandle;
+    }
+
+    /**
+     * Computes the inverse of a matrix using the LU factorization from dgetrf.
+     *
+     * @param n     Order of matrix A (N x N)
+     * @param a     On entry, LU factors from dgetrf; on exit, inverse of original A
+     * @param lda   Leading dimension of A
+     * @param ipiv  Pivot indices from dgetrf (N ints)
+     * @param work  Workspace array
+     * @param lwork Workspace size, -1 for query
+     * @param info  Result code: 0=success, <0=invalid arg, >0=singular (diagonal element is 0)
+     */
+    public static void callDgetri(MemorySegment n, MemorySegment a, MemorySegment lda,
+                                  MemorySegment ipiv, MemorySegment work, MemorySegment lwork,
+                                  MemorySegment info) throws Throwable {
+        dgetri().invokeExact(n, a, lda, ipiv, work, lwork, info);
+    }
+
+    // ========== LAPACK dlange_ - Matrix Norm ==========
+    // double dlange_(char* NORM, int* M, int* N, double* A, int* LDA, double* WORK)
+    // Computes the value of the matrix norm.
+    // NORM: 'M'=max(abs(A(i,j))), '1'=1-norm (max col sum), 'I'=inf-norm (max row sum), 'F'/'E'=Frobenius
+
+    private static final FunctionDescriptor DLANGE_DESC = FunctionDescriptor.of(
+            ValueLayout.JAVA_DOUBLE,    // return: the computed norm
+            ValueLayout.ADDRESS,        // NORM: char* ('M', '1', 'I', 'F', or 'E')
+            ValueLayout.ADDRESS,        // M: int* (rows)
+            ValueLayout.ADDRESS,        // N: int* (cols)
+            ValueLayout.ADDRESS,        // A: double* (M x N matrix)
+            ValueLayout.ADDRESS,        // LDA: int* (leading dimension)
+            ValueLayout.ADDRESS         // WORK: double* (workspace, size M for 'I' norm, otherwise unused)
+    );
+
+    private static volatile MethodHandle dlangeHandle;
+
+    public static MethodHandle dlange() {
+        if (dlangeHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (dlangeHandle == null) {
+                    dlangeHandle = AccelerateLoader.downcall("dlange_", DLANGE_DESC);
+                }
+            }
+        }
+        return dlangeHandle;
+    }
+
+    /**
+     * Computes the value of the one norm, or the Frobenius norm, or the infinity norm,
+     * or the element of largest absolute value of a real matrix A.
+     *
+     * @param norm  Type of norm: 'M'=max element, '1'=one-norm, 'I'=infinity-norm, 'F'=Frobenius
+     * @param m     Number of rows
+     * @param n     Number of columns
+     * @param a     Matrix A (M x N)
+     * @param lda   Leading dimension of A
+     * @param work  Workspace (only needed for 'I' norm, size M)
+     * @return The computed norm value
+     */
+    public static double callDlange(MemorySegment norm, MemorySegment m, MemorySegment n,
+                                    MemorySegment a, MemorySegment lda, MemorySegment work) throws Throwable {
+        return (double) dlange().invokeExact(norm, m, n, a, lda, work);
+    }
+
     // Private constructor to prevent instantiation
     private MethodHandles() {
         throw new AssertionError("MethodHandles is a utility class and should not be instantiated");

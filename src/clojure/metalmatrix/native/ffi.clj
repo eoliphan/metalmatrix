@@ -118,3 +118,86 @@
    Returns: double[]"
   ^doubles [^MemorySegment segment]
   (.toArray segment double-layout))
+
+;; =============================================================================
+;; Integer Memory Segment Utilities
+;; =============================================================================
+
+(def ^:private ^ValueLayout int-layout
+  "The memory layout for a 32-bit int value."
+  ValueLayout/JAVA_INT)
+
+(def ^:private int-size
+  "Size in bytes of an int value."
+  (.byteSize int-layout))
+
+(defn allocate-int
+  "Allocate a memory segment for a single int in the given arena.
+   Optionally initialize with a value.
+
+   Arguments:
+     arena - The arena to allocate in
+     value - (optional) Initial int value
+
+   Returns: MemorySegment"
+  (^MemorySegment [^Arena arena]
+   (.allocate arena int-size (.byteAlignment int-layout)))
+  (^MemorySegment [^Arena arena ^long value]
+   (.allocateFrom arena int-layout (int value))))
+
+(defn allocate-ints
+  "Allocate a memory segment for n ints in the given arena.
+
+   Arguments:
+     arena - The arena to allocate in
+     n     - Number of ints to allocate space for
+
+   Returns: MemorySegment"
+  ^MemorySegment [^Arena arena ^long n]
+  (.allocate arena (* n int-size) (.byteAlignment int-layout)))
+
+(defn segment-get-int
+  "Get the int value at the given index in the memory segment.
+
+   Arguments:
+     segment - The memory segment
+     index   - Zero-based index into the int array
+
+   Returns: int"
+  ^long [^MemorySegment segment ^long index]
+  (.getAtIndex segment int-layout index))
+
+(defn segment-set-int!
+  "Set the int value at the given index in the memory segment.
+
+   Arguments:
+     segment - The memory segment
+     index   - Zero-based index into the int array
+     value   - The int value to set
+
+   Returns: nil"
+  [^MemorySegment segment ^long index ^long value]
+  (.setAtIndex segment int-layout index (int value))
+  nil)
+
+(defn ints->segment
+  "Create a MemorySegment from a Clojure sequence of ints.
+
+   Arguments:
+     arena - The arena to allocate in
+     ints  - A sequence of integers
+
+   Returns: MemorySegment containing the ints"
+  ^MemorySegment [^Arena arena ints]
+  (let [arr (int-array ints)]
+    (.allocateFrom arena int-layout arr)))
+
+(defn segment->int-array
+  "Extract a MemorySegment to a Java int array.
+
+   Arguments:
+     segment - The memory segment containing ints
+
+   Returns: int[]"
+  ^ints [^MemorySegment segment]
+  (.toArray segment int-layout))
