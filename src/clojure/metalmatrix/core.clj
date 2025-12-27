@@ -23,6 +23,20 @@
   (:require
    ;; Core protocol implementations - these must be loaded to extend AccelerateMatrix
    [metalmatrix.impl.protocols.mandatory]
+   ;; Arithmetic protocol implementations (matrix-add, matrix-sub, matrix-multiply)
+   [metalmatrix.impl.protocols.arithmetic]
+   ;; BLAS protocol implementations (gemm!, gemv!)
+   [metalmatrix.impl.protocols.blas]
+   ;; Vector operations (length, normalise, vector-dot)
+   [metalmatrix.impl.protocols.vector-ops]
+   ;; Structure operations (transpose, reshape)
+   [metalmatrix.impl.protocols.structure]
+   ;; Slicing operations (get-row, get-column, get-major-slice)
+   [metalmatrix.impl.protocols.slicing]
+   ;; Functional operations (element-seq, element-map, element-reduce)
+   [metalmatrix.impl.protocols.functional]
+   ;; Equality operations (matrix-equals, matrix-equals-epsilon)
+   [metalmatrix.impl.protocols.equality]
    ;; Base types and constructors
    [metalmatrix.impl.base :as base]
    ;; core.matrix implementation registry
