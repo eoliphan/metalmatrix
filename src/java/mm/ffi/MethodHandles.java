@@ -241,6 +241,314 @@ public class MethodHandles {
         return dgerHandle;
     }
 
+    // ==========================================================================
+    // Single-Precision (Float) BLAS Functions (s-prefix)
+    // ==========================================================================
+
+    // ========== cblas_sdot ==========
+    // float cblas_sdot(int n, float* x, int incx, float* y, int incy)
+    // Computes dot product of two single-precision vectors: result = x . y
+
+    private static volatile MethodHandle sdotHandle;
+
+    private static final FunctionDescriptor SDOT_DESC = FunctionDescriptor.of(
+        ValueLayout.JAVA_FLOAT,     // return: float
+        ValueLayout.JAVA_INT,       // n: int
+        ValueLayout.ADDRESS,        // x: float*
+        ValueLayout.JAVA_INT,       // incx: int
+        ValueLayout.ADDRESS,        // y: float*
+        ValueLayout.JAVA_INT        // incy: int
+    );
+
+    public static MethodHandle sdot() {
+        if (sdotHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (sdotHandle == null) {
+                    sdotHandle = AccelerateLoader.downcall("cblas_sdot", SDOT_DESC);
+                }
+            }
+        }
+        return sdotHandle;
+    }
+
+    // ========== cblas_snrm2 ==========
+    // float cblas_snrm2(int n, float* x, int incx)
+    // Computes Euclidean norm (L2 norm) of single-precision vector: result = ||x||_2
+
+    private static volatile MethodHandle snrm2Handle;
+
+    private static final FunctionDescriptor SNRM2_DESC = FunctionDescriptor.of(
+        ValueLayout.JAVA_FLOAT,     // return: float
+        ValueLayout.JAVA_INT,       // n: int
+        ValueLayout.ADDRESS,        // x: float*
+        ValueLayout.JAVA_INT        // incx: int
+    );
+
+    public static MethodHandle snrm2() {
+        if (snrm2Handle == null) {
+            synchronized (MethodHandles.class) {
+                if (snrm2Handle == null) {
+                    snrm2Handle = AccelerateLoader.downcall("cblas_snrm2", SNRM2_DESC);
+                }
+            }
+        }
+        return snrm2Handle;
+    }
+
+    // ========== cblas_sscal ==========
+    // void cblas_sscal(int n, float alpha, float* x, int incx)
+    // Scales single-precision vector by scalar: x = alpha * x
+
+    private static volatile MethodHandle sscalHandle;
+
+    private static final FunctionDescriptor SSCAL_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.JAVA_INT,       // n: int
+        ValueLayout.JAVA_FLOAT,     // alpha: float
+        ValueLayout.ADDRESS,        // x: float*
+        ValueLayout.JAVA_INT        // incx: int
+    );
+
+    public static MethodHandle sscal() {
+        if (sscalHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (sscalHandle == null) {
+                    sscalHandle = AccelerateLoader.downcall("cblas_sscal", SSCAL_DESC);
+                }
+            }
+        }
+        return sscalHandle;
+    }
+
+    // ========== cblas_scopy ==========
+    // void cblas_scopy(int n, float* x, int incx, float* y, int incy)
+    // Copies single-precision vector: y = x
+
+    private static volatile MethodHandle scopyHandle;
+
+    private static final FunctionDescriptor SCOPY_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.JAVA_INT,       // n: int
+        ValueLayout.ADDRESS,        // x: float*
+        ValueLayout.JAVA_INT,       // incx: int
+        ValueLayout.ADDRESS,        // y: float*
+        ValueLayout.JAVA_INT        // incy: int
+    );
+
+    public static MethodHandle scopy() {
+        if (scopyHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (scopyHandle == null) {
+                    scopyHandle = AccelerateLoader.downcall("cblas_scopy", SCOPY_DESC);
+                }
+            }
+        }
+        return scopyHandle;
+    }
+
+    // ========== cblas_saxpy ==========
+    // void cblas_saxpy(int n, float alpha, float* x, int incx, float* y, int incy)
+    // Computes: y = alpha * x + y (single-precision)
+
+    private static volatile MethodHandle saxpyHandle;
+
+    private static final FunctionDescriptor SAXPY_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.JAVA_INT,       // n: int
+        ValueLayout.JAVA_FLOAT,     // alpha: float
+        ValueLayout.ADDRESS,        // x: float*
+        ValueLayout.JAVA_INT,       // incx: int
+        ValueLayout.ADDRESS,        // y: float*
+        ValueLayout.JAVA_INT        // incy: int
+    );
+
+    public static MethodHandle saxpy() {
+        if (saxpyHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (saxpyHandle == null) {
+                    saxpyHandle = AccelerateLoader.downcall("cblas_saxpy", SAXPY_DESC);
+                }
+            }
+        }
+        return saxpyHandle;
+    }
+
+    // ========== cblas_sgemm ==========
+    // void cblas_sgemm(int order, int transA, int transB, int M, int N, int K,
+    //                  float alpha, float* A, int lda, float* B, int ldb,
+    //                  float beta, float* C, int ldc)
+    // General single-precision matrix-matrix multiplication: C = alpha * op(A) * op(B) + beta * C
+
+    private static volatile MethodHandle sgemmHandle;
+
+    private static final FunctionDescriptor SGEMM_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.JAVA_INT,       // order: int (CblasRowMajor=101, CblasColMajor=102)
+        ValueLayout.JAVA_INT,       // transA: int (CblasNoTrans=111, CblasTrans=112)
+        ValueLayout.JAVA_INT,       // transB: int
+        ValueLayout.JAVA_INT,       // M: int (rows of op(A) and C)
+        ValueLayout.JAVA_INT,       // N: int (cols of op(B) and C)
+        ValueLayout.JAVA_INT,       // K: int (cols of op(A), rows of op(B))
+        ValueLayout.JAVA_FLOAT,     // alpha: float
+        ValueLayout.ADDRESS,        // A: float*
+        ValueLayout.JAVA_INT,       // lda: int (leading dimension of A)
+        ValueLayout.ADDRESS,        // B: float*
+        ValueLayout.JAVA_INT,       // ldb: int (leading dimension of B)
+        ValueLayout.JAVA_FLOAT,     // beta: float
+        ValueLayout.ADDRESS,        // C: float*
+        ValueLayout.JAVA_INT        // ldc: int (leading dimension of C)
+    );
+
+    public static MethodHandle sgemm() {
+        if (sgemmHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (sgemmHandle == null) {
+                    sgemmHandle = AccelerateLoader.downcall("cblas_sgemm", SGEMM_DESC);
+                }
+            }
+        }
+        return sgemmHandle;
+    }
+
+    // ========== cblas_sgemv ==========
+    // void cblas_sgemv(int order, int trans, int M, int N, float alpha,
+    //                  float* A, int lda, float* x, int incx,
+    //                  float beta, float* y, int incy)
+    // General single-precision matrix-vector multiplication: y = alpha * op(A) * x + beta * y
+
+    private static volatile MethodHandle sgemvHandle;
+
+    private static final FunctionDescriptor SGEMV_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.JAVA_INT,       // order: int (CblasRowMajor=101, CblasColMajor=102)
+        ValueLayout.JAVA_INT,       // trans: int (CblasNoTrans=111, CblasTrans=112)
+        ValueLayout.JAVA_INT,       // M: int (rows of A)
+        ValueLayout.JAVA_INT,       // N: int (cols of A)
+        ValueLayout.JAVA_FLOAT,     // alpha: float
+        ValueLayout.ADDRESS,        // A: float*
+        ValueLayout.JAVA_INT,       // lda: int (leading dimension of A)
+        ValueLayout.ADDRESS,        // x: float*
+        ValueLayout.JAVA_INT,       // incx: int
+        ValueLayout.JAVA_FLOAT,     // beta: float
+        ValueLayout.ADDRESS,        // y: float*
+        ValueLayout.JAVA_INT        // incy: int
+    );
+
+    public static MethodHandle sgemv() {
+        if (sgemvHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (sgemvHandle == null) {
+                    sgemvHandle = AccelerateLoader.downcall("cblas_sgemv", SGEMV_DESC);
+                }
+            }
+        }
+        return sgemvHandle;
+    }
+
+    // ========== Single-Precision Direct Invocation Wrappers ==========
+
+    /**
+     * Compute dot product of two single-precision vectors.
+     * @param n Number of elements
+     * @param x First vector (MemorySegment)
+     * @param incx Stride for x
+     * @param y Second vector (MemorySegment)
+     * @param incy Stride for y
+     * @return The dot product
+     */
+    public static float callSdot(int n, MemorySegment x, int incx, MemorySegment y, int incy) throws Throwable {
+        return (float) sdot().invokeExact(n, x, incx, y, incy);
+    }
+
+    /**
+     * Compute Euclidean norm of a single-precision vector.
+     * @param n Number of elements
+     * @param x Vector (MemorySegment)
+     * @param incx Stride for x
+     * @return The Euclidean norm
+     */
+    public static float callSnrm2(int n, MemorySegment x, int incx) throws Throwable {
+        return (float) snrm2().invokeExact(n, x, incx);
+    }
+
+    /**
+     * Scale a single-precision vector in place: x = alpha * x
+     * @param n Number of elements
+     * @param alpha Scalar multiplier
+     * @param x Vector (MemorySegment) - modified in place
+     * @param incx Stride for x
+     */
+    public static void callSscal(int n, float alpha, MemorySegment x, int incx) throws Throwable {
+        sscal().invokeExact(n, alpha, x, incx);
+    }
+
+    /**
+     * Copy single-precision vector x to y.
+     * @param n Number of elements
+     * @param x Source vector (MemorySegment)
+     * @param incx Stride for x
+     * @param y Destination vector (MemorySegment) - modified in place
+     * @param incy Stride for y
+     */
+    public static void callScopy(int n, MemorySegment x, int incx, MemorySegment y, int incy) throws Throwable {
+        scopy().invokeExact(n, x, incx, y, incy);
+    }
+
+    /**
+     * Compute y = alpha * x + y for single-precision vectors.
+     * @param n Number of elements
+     * @param alpha Scalar multiplier for x
+     * @param x First vector (MemorySegment)
+     * @param incx Stride for x
+     * @param y Second vector (MemorySegment) - modified in place
+     * @param incy Stride for y
+     */
+    public static void callSaxpy(int n, float alpha, MemorySegment x, int incx, MemorySegment y, int incy) throws Throwable {
+        saxpy().invokeExact(n, alpha, x, incx, y, incy);
+    }
+
+    /**
+     * General single-precision matrix-matrix multiplication: C = alpha * A * B + beta * C
+     * @param order Matrix storage order (CblasColMajor=102 or CblasRowMajor=101)
+     * @param transA Transpose A (CblasNoTrans=111, CblasTrans=112)
+     * @param transB Transpose B (CblasNoTrans=111, CblasTrans=112)
+     * @param m Number of rows of C (and op(A))
+     * @param n Number of columns of C (and op(B))
+     * @param k Number of columns of op(A) and rows of op(B)
+     * @param alpha Scalar multiplier for A*B
+     * @param a Matrix A (MemorySegment)
+     * @param lda Leading dimension of A
+     * @param b Matrix B (MemorySegment)
+     * @param ldb Leading dimension of B
+     * @param beta Scalar multiplier for C
+     * @param c Matrix C (MemorySegment) - result stored here
+     * @param ldc Leading dimension of C
+     */
+    public static void callSgemm(int order, int transA, int transB,
+                                  int m, int n, int k,
+                                  float alpha, MemorySegment a, int lda,
+                                  MemorySegment b, int ldb,
+                                  float beta, MemorySegment c, int ldc) throws Throwable {
+        sgemm().invokeExact(order, transA, transB, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+    }
+
+    /**
+     * General single-precision matrix-vector multiplication: y = alpha * op(A) * x + beta * y
+     * @param order Matrix storage order (CblasColMajor=102 or CblasRowMajor=101)
+     * @param trans Transpose A (CblasNoTrans=111, CblasTrans=112)
+     * @param m Number of rows of A
+     * @param n Number of columns of A
+     * @param alpha Scalar multiplier for A*x
+     * @param a Matrix A (MemorySegment)
+     * @param lda Leading dimension of A
+     * @param x Vector x (MemorySegment)
+     * @param incx Stride for x
+     * @param beta Scalar multiplier for y
+     * @param y Vector y (MemorySegment) - result stored here
+     * @param incy Stride for y
+     */
+    public static void callSgemv(int order, int trans, int m, int n,
+                                  float alpha, MemorySegment a, int lda,
+                                  MemorySegment x, int incx,
+                                  float beta, MemorySegment y, int incy) throws Throwable {
+        sgemv().invokeExact(order, trans, m, n, alpha, a, lda, x, incx, beta, y, incy);
+    }
+
     // ========== CBLAS Constants ==========
     // Useful constants for order and transpose parameters
 
@@ -1424,6 +1732,1245 @@ public class MethodHandles {
     public static double callDlange(MemorySegment norm, MemorySegment m, MemorySegment n,
                                     MemorySegment a, MemorySegment lda, MemorySegment work) throws Throwable {
         return (double) dlange().invokeExact(norm, m, n, a, lda, work);
+    }
+
+    // ==========================================================================
+    // Single-Precision (Float) LAPACK Functions (s-prefix)
+    // ==========================================================================
+
+    // ========== sgetrf_ ==========
+    // void sgetrf_(int* M, int* N, float* A, int* LDA, int* IPIV, int* INFO)
+    // Computes LU factorization with partial pivoting: P*A = L*U (single-precision)
+
+    private static volatile MethodHandle sgetrfHandle;
+
+    private static final FunctionDescriptor SGETRF_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // M: int* (number of rows)
+        ValueLayout.ADDRESS,        // N: int* (number of columns)
+        ValueLayout.ADDRESS,        // A: float* (matrix, column-major)
+        ValueLayout.ADDRESS,        // LDA: int* (leading dimension)
+        ValueLayout.ADDRESS,        // IPIV: int* (pivot indices output)
+        ValueLayout.ADDRESS         // INFO: int* (result status)
+    );
+
+    public static MethodHandle sgetrf() {
+        if (sgetrfHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (sgetrfHandle == null) {
+                    sgetrfHandle = AccelerateLoader.downcall("sgetrf_", SGETRF_DESC);
+                }
+            }
+        }
+        return sgetrfHandle;
+    }
+
+    /**
+     * Compute LU factorization with partial pivoting (single-precision): P*A = L*U
+     */
+    public static void callSgetrf(MemorySegment m, MemorySegment n, MemorySegment a,
+                                   MemorySegment lda, MemorySegment ipiv, MemorySegment info) throws Throwable {
+        sgetrf().invokeExact(m, n, a, lda, ipiv, info);
+    }
+
+    // ========== sgeqrf_ ==========
+    // void sgeqrf_(int* M, int* N, float* A, int* LDA, float* TAU, float* WORK, int* LWORK, int* INFO)
+    // Computes QR factorization (single-precision)
+
+    private static volatile MethodHandle sgeqrfHandle;
+
+    private static final FunctionDescriptor SGEQRF_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // M: int* (number of rows)
+        ValueLayout.ADDRESS,        // N: int* (number of columns)
+        ValueLayout.ADDRESS,        // A: float* (matrix, column-major)
+        ValueLayout.ADDRESS,        // LDA: int* (leading dimension of A)
+        ValueLayout.ADDRESS,        // TAU: float* (scalar factors of Householder reflectors)
+        ValueLayout.ADDRESS,        // WORK: float* (workspace)
+        ValueLayout.ADDRESS,        // LWORK: int* (workspace size, -1 for query)
+        ValueLayout.ADDRESS         // INFO: int* (result status)
+    );
+
+    public static MethodHandle sgeqrf() {
+        if (sgeqrfHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (sgeqrfHandle == null) {
+                    sgeqrfHandle = AccelerateLoader.downcall("sgeqrf_", SGEQRF_DESC);
+                }
+            }
+        }
+        return sgeqrfHandle;
+    }
+
+    /**
+     * Compute QR factorization (single-precision): A = Q*R
+     */
+    public static void callSgeqrf(MemorySegment m, MemorySegment n, MemorySegment a,
+                                   MemorySegment lda, MemorySegment tau, MemorySegment work,
+                                   MemorySegment lwork, MemorySegment info) throws Throwable {
+        sgeqrf().invokeExact(m, n, a, lda, tau, work, lwork, info);
+    }
+
+    // ========== sorgqr_ ==========
+    // void sorgqr_(int* M, int* N, int* K, float* A, int* LDA, float* TAU, float* WORK, int* LWORK, int* INFO)
+    // Generate Q from Householder reflectors (single-precision)
+
+    private static volatile MethodHandle sorgqrHandle;
+
+    private static final FunctionDescriptor SORGQR_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // M: int* (number of rows of Q)
+        ValueLayout.ADDRESS,        // N: int* (number of columns of Q to generate)
+        ValueLayout.ADDRESS,        // K: int* (number of reflectors)
+        ValueLayout.ADDRESS,        // A: float* (input: Householder vectors, output: Q)
+        ValueLayout.ADDRESS,        // LDA: int* (leading dimension of A)
+        ValueLayout.ADDRESS,        // TAU: float* (scalar factors from sgeqrf)
+        ValueLayout.ADDRESS,        // WORK: float* (workspace)
+        ValueLayout.ADDRESS,        // LWORK: int* (workspace size, -1 for query)
+        ValueLayout.ADDRESS         // INFO: int* (result status)
+    );
+
+    public static MethodHandle sorgqr() {
+        if (sorgqrHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (sorgqrHandle == null) {
+                    sorgqrHandle = AccelerateLoader.downcall("sorgqr_", SORGQR_DESC);
+                }
+            }
+        }
+        return sorgqrHandle;
+    }
+
+    /**
+     * Generate explicit Q matrix from Householder reflectors (single-precision)
+     */
+    public static void callSorgqr(MemorySegment m, MemorySegment n, MemorySegment k,
+                                   MemorySegment a, MemorySegment lda, MemorySegment tau,
+                                   MemorySegment work, MemorySegment lwork, MemorySegment info) throws Throwable {
+        sorgqr().invokeExact(m, n, k, a, lda, tau, work, lwork, info);
+    }
+
+    // ========== spotrf_ ==========
+    // void spotrf_(char* UPLO, int* N, float* A, int* LDA, int* INFO)
+    // Cholesky factorization (single-precision)
+
+    private static volatile MethodHandle spotrfHandle;
+
+    private static final FunctionDescriptor SPOTRF_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // UPLO: char* (single byte)
+        ValueLayout.ADDRESS,        // N: int*
+        ValueLayout.ADDRESS,        // A: float*
+        ValueLayout.ADDRESS,        // LDA: int*
+        ValueLayout.ADDRESS         // INFO: int*
+    );
+
+    public static MethodHandle spotrf() {
+        if (spotrfHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (spotrfHandle == null) {
+                    spotrfHandle = AccelerateLoader.downcall("spotrf_", SPOTRF_DESC);
+                }
+            }
+        }
+        return spotrfHandle;
+    }
+
+    /**
+     * Cholesky factorization (single-precision): A = L*L^T or A = U^T*U
+     */
+    public static void callSpotrf(MemorySegment uplo, MemorySegment n,
+                                  MemorySegment a, MemorySegment lda,
+                                  MemorySegment info) throws Throwable {
+        spotrf().invokeExact(uplo, n, a, lda, info);
+    }
+
+    // ========== sgesdd_ ==========
+    // void sgesdd_(char* JOBZ, int* M, int* N, float* A, int* LDA,
+    //              float* S, float* U, int* LDU, float* VT, int* LDVT,
+    //              float* WORK, int* LWORK, int* IWORK, int* INFO)
+    // SVD using divide-and-conquer (single-precision)
+
+    private static volatile MethodHandle sgesddHandle;
+
+    private static final FunctionDescriptor SGESDD_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // JOBZ: char*
+        ValueLayout.ADDRESS,        // M: int*
+        ValueLayout.ADDRESS,        // N: int*
+        ValueLayout.ADDRESS,        // A: float*
+        ValueLayout.ADDRESS,        // LDA: int*
+        ValueLayout.ADDRESS,        // S: float* (singular values)
+        ValueLayout.ADDRESS,        // U: float*
+        ValueLayout.ADDRESS,        // LDU: int*
+        ValueLayout.ADDRESS,        // VT: float*
+        ValueLayout.ADDRESS,        // LDVT: int*
+        ValueLayout.ADDRESS,        // WORK: float*
+        ValueLayout.ADDRESS,        // LWORK: int*
+        ValueLayout.ADDRESS,        // IWORK: int*
+        ValueLayout.ADDRESS         // INFO: int*
+    );
+
+    public static MethodHandle sgesdd() {
+        if (sgesddHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (sgesddHandle == null) {
+                    sgesddHandle = AccelerateLoader.downcall("sgesdd_", SGESDD_DESC);
+                }
+            }
+        }
+        return sgesddHandle;
+    }
+
+    /**
+     * SVD decomposition using divide-and-conquer (single-precision): A = U * SIGMA * V^T
+     */
+    public static void callSgesdd(MemorySegment jobz, MemorySegment m, MemorySegment n,
+                                  MemorySegment a, MemorySegment lda,
+                                  MemorySegment s, MemorySegment u, MemorySegment ldu,
+                                  MemorySegment vt, MemorySegment ldvt,
+                                  MemorySegment work, MemorySegment lwork,
+                                  MemorySegment iwork, MemorySegment info) throws Throwable {
+        sgesdd().invokeExact(jobz, m, n, a, lda, s, u, ldu, vt, ldvt, work, lwork, iwork, info);
+    }
+
+    // ========== sgeev_ ==========
+    // void sgeev_(char* JOBVL, char* JOBVR, int* N, float* A, int* LDA,
+    //             float* WR, float* WI, float* VL, int* LDVL,
+    //             float* VR, int* LDVR, float* WORK, int* LWORK, int* INFO)
+    // Eigenvalue decomposition (single-precision)
+
+    private static volatile MethodHandle sgeevHandle;
+
+    private static final FunctionDescriptor SGEEV_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // JOBVL: char*
+        ValueLayout.ADDRESS,        // JOBVR: char*
+        ValueLayout.ADDRESS,        // N: int*
+        ValueLayout.ADDRESS,        // A: float*
+        ValueLayout.ADDRESS,        // LDA: int*
+        ValueLayout.ADDRESS,        // WR: float* (real parts of eigenvalues)
+        ValueLayout.ADDRESS,        // WI: float* (imaginary parts of eigenvalues)
+        ValueLayout.ADDRESS,        // VL: float* (left eigenvectors)
+        ValueLayout.ADDRESS,        // LDVL: int*
+        ValueLayout.ADDRESS,        // VR: float* (right eigenvectors)
+        ValueLayout.ADDRESS,        // LDVR: int*
+        ValueLayout.ADDRESS,        // WORK: float*
+        ValueLayout.ADDRESS,        // LWORK: int*
+        ValueLayout.ADDRESS         // INFO: int*
+    );
+
+    public static MethodHandle sgeev() {
+        if (sgeevHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (sgeevHandle == null) {
+                    sgeevHandle = AccelerateLoader.downcall("sgeev_", SGEEV_DESC);
+                }
+            }
+        }
+        return sgeevHandle;
+    }
+
+    /**
+     * Eigenvalue decomposition of a general matrix (single-precision)
+     */
+    public static void callSgeev(MemorySegment jobvl, MemorySegment jobvr,
+                                 MemorySegment n, MemorySegment a, MemorySegment lda,
+                                 MemorySegment wr, MemorySegment wi,
+                                 MemorySegment vl, MemorySegment ldvl,
+                                 MemorySegment vr, MemorySegment ldvr,
+                                 MemorySegment work, MemorySegment lwork,
+                                 MemorySegment info) throws Throwable {
+        sgeev().invokeExact(jobvl, jobvr, n, a, lda, wr, wi, vl, ldvl, vr, ldvr, work, lwork, info);
+    }
+
+    // ========== ssyev_ ==========
+    // void ssyev_(char* JOBZ, char* UPLO, int* N, float* A, int* LDA,
+    //             float* W, float* WORK, int* LWORK, int* INFO)
+    // Symmetric eigenvalue decomposition (single-precision)
+
+    private static volatile MethodHandle ssyevHandle;
+
+    private static final FunctionDescriptor SSYEV_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // JOBZ: char*
+        ValueLayout.ADDRESS,        // UPLO: char*
+        ValueLayout.ADDRESS,        // N: int*
+        ValueLayout.ADDRESS,        // A: float*
+        ValueLayout.ADDRESS,        // LDA: int*
+        ValueLayout.ADDRESS,        // W: float* (eigenvalues)
+        ValueLayout.ADDRESS,        // WORK: float*
+        ValueLayout.ADDRESS,        // LWORK: int*
+        ValueLayout.ADDRESS         // INFO: int*
+    );
+
+    public static MethodHandle ssyev() {
+        if (ssyevHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (ssyevHandle == null) {
+                    ssyevHandle = AccelerateLoader.downcall("ssyev_", SSYEV_DESC);
+                }
+            }
+        }
+        return ssyevHandle;
+    }
+
+    /**
+     * Symmetric eigenvalue decomposition (single-precision)
+     */
+    public static void callSsyev(MemorySegment jobz, MemorySegment uplo,
+                                 MemorySegment n, MemorySegment a, MemorySegment lda,
+                                 MemorySegment w, MemorySegment work, MemorySegment lwork,
+                                 MemorySegment info) throws Throwable {
+        ssyev().invokeExact(jobz, uplo, n, a, lda, w, work, lwork, info);
+    }
+
+    // ========== sgesv_ ==========
+    // void sgesv_(int* N, int* NRHS, float* A, int* LDA, int* IPIV,
+    //             float* B, int* LDB, int* INFO)
+    // Linear system solver (single-precision)
+
+    private static volatile MethodHandle sgesvHandle;
+
+    private static final FunctionDescriptor SGESV_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // N: int*
+        ValueLayout.ADDRESS,        // NRHS: int*
+        ValueLayout.ADDRESS,        // A: float*
+        ValueLayout.ADDRESS,        // LDA: int*
+        ValueLayout.ADDRESS,        // IPIV: int*
+        ValueLayout.ADDRESS,        // B: float*
+        ValueLayout.ADDRESS,        // LDB: int*
+        ValueLayout.ADDRESS         // INFO: int*
+    );
+
+    public static MethodHandle sgesv() {
+        if (sgesvHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (sgesvHandle == null) {
+                    sgesvHandle = AccelerateLoader.downcall("sgesv_", SGESV_DESC);
+                }
+            }
+        }
+        return sgesvHandle;
+    }
+
+    /**
+     * Solve linear system A*X = B (single-precision)
+     */
+    public static void callSgesv(MemorySegment n, MemorySegment nrhs,
+                                 MemorySegment a, MemorySegment lda, MemorySegment ipiv,
+                                 MemorySegment b, MemorySegment ldb,
+                                 MemorySegment info) throws Throwable {
+        sgesv().invokeExact(n, nrhs, a, lda, ipiv, b, ldb, info);
+    }
+
+    // ========== sgels_ ==========
+    // void sgels_(char* TRANS, int* M, int* N, int* NRHS, float* A, int* LDA,
+    //             float* B, int* LDB, float* WORK, int* LWORK, int* INFO)
+    // Least squares solver (single-precision)
+
+    private static volatile MethodHandle sgelsHandle;
+
+    private static final FunctionDescriptor SGELS_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // TRANS: char*
+        ValueLayout.ADDRESS,        // M: int*
+        ValueLayout.ADDRESS,        // N: int*
+        ValueLayout.ADDRESS,        // NRHS: int*
+        ValueLayout.ADDRESS,        // A: float*
+        ValueLayout.ADDRESS,        // LDA: int*
+        ValueLayout.ADDRESS,        // B: float*
+        ValueLayout.ADDRESS,        // LDB: int*
+        ValueLayout.ADDRESS,        // WORK: float*
+        ValueLayout.ADDRESS,        // LWORK: int*
+        ValueLayout.ADDRESS         // INFO: int*
+    );
+
+    public static MethodHandle sgels() {
+        if (sgelsHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (sgelsHandle == null) {
+                    sgelsHandle = AccelerateLoader.downcall("sgels_", SGELS_DESC);
+                }
+            }
+        }
+        return sgelsHandle;
+    }
+
+    /**
+     * Solve overdetermined or underdetermined linear systems (single-precision)
+     */
+    public static void callSgels(MemorySegment trans, MemorySegment m, MemorySegment n,
+                                 MemorySegment nrhs, MemorySegment a, MemorySegment lda,
+                                 MemorySegment b, MemorySegment ldb,
+                                 MemorySegment work, MemorySegment lwork,
+                                 MemorySegment info) throws Throwable {
+        sgels().invokeExact(trans, m, n, nrhs, a, lda, b, ldb, work, lwork, info);
+    }
+
+    // ========== sgetri_ ==========
+    // void sgetri_(int* N, float* A, int* LDA, int* IPIV,
+    //              float* WORK, int* LWORK, int* INFO)
+    // Matrix inverse (single-precision)
+
+    private static volatile MethodHandle sgetriHandle;
+
+    private static final FunctionDescriptor SGETRI_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // N: int*
+        ValueLayout.ADDRESS,        // A: float*
+        ValueLayout.ADDRESS,        // LDA: int*
+        ValueLayout.ADDRESS,        // IPIV: int*
+        ValueLayout.ADDRESS,        // WORK: float*
+        ValueLayout.ADDRESS,        // LWORK: int*
+        ValueLayout.ADDRESS         // INFO: int*
+    );
+
+    public static MethodHandle sgetri() {
+        if (sgetriHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (sgetriHandle == null) {
+                    sgetriHandle = AccelerateLoader.downcall("sgetri_", SGETRI_DESC);
+                }
+            }
+        }
+        return sgetriHandle;
+    }
+
+    /**
+     * Compute matrix inverse using LU factorization (single-precision)
+     */
+    public static void callSgetri(MemorySegment n, MemorySegment a, MemorySegment lda,
+                                  MemorySegment ipiv, MemorySegment work, MemorySegment lwork,
+                                  MemorySegment info) throws Throwable {
+        sgetri().invokeExact(n, a, lda, ipiv, work, lwork, info);
+    }
+
+    // ========== slange_ ==========
+    // float slange_(char* NORM, int* M, int* N, float* A, int* LDA, float* WORK)
+    // Matrix norm (single-precision)
+    // NOTE: On macOS Accelerate (and f2c/CLAPACK), slange_ returns double, not float!
+
+    private static volatile MethodHandle slangeHandle;
+
+    private static final FunctionDescriptor SLANGE_DESC = FunctionDescriptor.of(
+        ValueLayout.JAVA_DOUBLE,    // return: double (f2c/Accelerate convention for single-precision functions)
+        ValueLayout.ADDRESS,        // NORM: char*
+        ValueLayout.ADDRESS,        // M: int*
+        ValueLayout.ADDRESS,        // N: int*
+        ValueLayout.ADDRESS,        // A: float*
+        ValueLayout.ADDRESS,        // LDA: int*
+        ValueLayout.ADDRESS         // WORK: float*
+    );
+
+    public static MethodHandle slange() {
+        if (slangeHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (slangeHandle == null) {
+                    slangeHandle = AccelerateLoader.downcall("slange_", SLANGE_DESC);
+                }
+            }
+        }
+        return slangeHandle;
+    }
+
+    /**
+     * Compute matrix norm (single-precision)
+     * Note: Returns float but the underlying LAPACK call on macOS Accelerate returns double
+     */
+    public static float callSlange(MemorySegment norm, MemorySegment m, MemorySegment n,
+                                    MemorySegment a, MemorySegment lda, MemorySegment work) throws Throwable {
+        return (float) (double) slange().invokeExact(norm, m, n, a, lda, work);
+    }
+
+    // ==========================================================================
+    // Double-Precision Complex (z-prefix) BLAS Functions
+    // ==========================================================================
+    // Complex values are stored as interleaved [real0, imag0, real1, imag1, ...]
+    // Increments (incx, incy) are in complex number units (each is 2 doubles)
+    // Functions returning complex use output parameters since C can't return structs reliably
+
+    // ========== cblas_zdotu_sub ==========
+    // void cblas_zdotu_sub(int n, void* x, int incx, void* y, int incy, void* result)
+    // Computes unconjugated complex dot product: result = x . y = sum(x_i * y_i)
+
+    private static volatile MethodHandle zdotuSubHandle;
+
+    private static final FunctionDescriptor ZDOTU_SUB_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.JAVA_INT,       // n: int (number of complex elements)
+        ValueLayout.ADDRESS,        // x: void* (complex array, interleaved doubles)
+        ValueLayout.JAVA_INT,       // incx: int (stride in complex numbers)
+        ValueLayout.ADDRESS,        // y: void* (complex array, interleaved doubles)
+        ValueLayout.JAVA_INT,       // incy: int (stride in complex numbers)
+        ValueLayout.ADDRESS         // result: void* (output complex number, 2 doubles)
+    );
+
+    public static MethodHandle zdotuSub() {
+        if (zdotuSubHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (zdotuSubHandle == null) {
+                    zdotuSubHandle = AccelerateLoader.downcall("cblas_zdotu_sub", ZDOTU_SUB_DESC);
+                }
+            }
+        }
+        return zdotuSubHandle;
+    }
+
+    /**
+     * Compute unconjugated complex dot product: result = x . y = sum(x_i * y_i)
+     * @param n Number of complex elements
+     * @param x First complex vector (interleaved doubles)
+     * @param incx Stride for x in complex numbers
+     * @param y Second complex vector (interleaved doubles)
+     * @param incy Stride for y in complex numbers
+     * @param result Output complex number (2 doubles: real, imag)
+     */
+    public static void callZdotuSub(int n, MemorySegment x, int incx, MemorySegment y, int incy, MemorySegment result) throws Throwable {
+        zdotuSub().invokeExact(n, x, incx, y, incy, result);
+    }
+
+    // ========== cblas_zdotc_sub ==========
+    // void cblas_zdotc_sub(int n, void* x, int incx, void* y, int incy, void* result)
+    // Computes conjugated complex dot product: result = x^H . y = sum(conj(x_i) * y_i)
+
+    private static volatile MethodHandle zdotcSubHandle;
+
+    private static final FunctionDescriptor ZDOTC_SUB_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.JAVA_INT,       // n: int (number of complex elements)
+        ValueLayout.ADDRESS,        // x: void* (complex array, interleaved doubles)
+        ValueLayout.JAVA_INT,       // incx: int (stride in complex numbers)
+        ValueLayout.ADDRESS,        // y: void* (complex array, interleaved doubles)
+        ValueLayout.JAVA_INT,       // incy: int (stride in complex numbers)
+        ValueLayout.ADDRESS         // result: void* (output complex number, 2 doubles)
+    );
+
+    public static MethodHandle zdotcSub() {
+        if (zdotcSubHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (zdotcSubHandle == null) {
+                    zdotcSubHandle = AccelerateLoader.downcall("cblas_zdotc_sub", ZDOTC_SUB_DESC);
+                }
+            }
+        }
+        return zdotcSubHandle;
+    }
+
+    /**
+     * Compute conjugated complex dot product: result = x^H . y = sum(conj(x_i) * y_i)
+     * @param n Number of complex elements
+     * @param x First complex vector (interleaved doubles) - conjugated
+     * @param incx Stride for x in complex numbers
+     * @param y Second complex vector (interleaved doubles)
+     * @param incy Stride for y in complex numbers
+     * @param result Output complex number (2 doubles: real, imag)
+     */
+    public static void callZdotcSub(int n, MemorySegment x, int incx, MemorySegment y, int incy, MemorySegment result) throws Throwable {
+        zdotcSub().invokeExact(n, x, incx, y, incy, result);
+    }
+
+    // ========== cblas_dznrm2 ==========
+    // double cblas_dznrm2(int n, void* x, int incx)
+    // Computes Euclidean norm of complex vector: ||x||_2 = sqrt(sum(|x_i|^2))
+
+    private static volatile MethodHandle dznrm2Handle;
+
+    private static final FunctionDescriptor DZNRM2_DESC = FunctionDescriptor.of(
+        ValueLayout.JAVA_DOUBLE,    // return: double (the norm)
+        ValueLayout.JAVA_INT,       // n: int (number of complex elements)
+        ValueLayout.ADDRESS,        // x: void* (complex array, interleaved doubles)
+        ValueLayout.JAVA_INT        // incx: int (stride in complex numbers)
+    );
+
+    public static MethodHandle dznrm2() {
+        if (dznrm2Handle == null) {
+            synchronized (MethodHandles.class) {
+                if (dznrm2Handle == null) {
+                    dznrm2Handle = AccelerateLoader.downcall("cblas_dznrm2", DZNRM2_DESC);
+                }
+            }
+        }
+        return dznrm2Handle;
+    }
+
+    /**
+     * Compute Euclidean norm of complex vector: ||x||_2 = sqrt(sum(|x_i|^2))
+     * @param n Number of complex elements
+     * @param x Complex vector (interleaved doubles)
+     * @param incx Stride for x in complex numbers
+     * @return The Euclidean norm (a real double)
+     */
+    public static double callDznrm2(int n, MemorySegment x, int incx) throws Throwable {
+        return (double) dznrm2().invokeExact(n, x, incx);
+    }
+
+    // ========== cblas_dzasum ==========
+    // double cblas_dzasum(int n, void* x, int incx)
+    // Computes sum of absolute values: sum(|Re(x_i)| + |Im(x_i)|)
+
+    private static volatile MethodHandle dzasumHandle;
+
+    private static final FunctionDescriptor DZASUM_DESC = FunctionDescriptor.of(
+        ValueLayout.JAVA_DOUBLE,    // return: double (the sum)
+        ValueLayout.JAVA_INT,       // n: int (number of complex elements)
+        ValueLayout.ADDRESS,        // x: void* (complex array, interleaved doubles)
+        ValueLayout.JAVA_INT        // incx: int (stride in complex numbers)
+    );
+
+    public static MethodHandle dzasum() {
+        if (dzasumHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (dzasumHandle == null) {
+                    dzasumHandle = AccelerateLoader.downcall("cblas_dzasum", DZASUM_DESC);
+                }
+            }
+        }
+        return dzasumHandle;
+    }
+
+    /**
+     * Compute sum of absolute values: sum(|Re(x_i)| + |Im(x_i)|)
+     * Note: This is NOT the sum of complex magnitudes, but sum of absolute real + absolute imag parts.
+     * @param n Number of complex elements
+     * @param x Complex vector (interleaved doubles)
+     * @param incx Stride for x in complex numbers
+     * @return The sum of absolute values (a real double)
+     */
+    public static double callDzasum(int n, MemorySegment x, int incx) throws Throwable {
+        return (double) dzasum().invokeExact(n, x, incx);
+    }
+
+    // ========== cblas_zscal ==========
+    // void cblas_zscal(int n, void* alpha, void* x, int incx)
+    // Scales complex vector by complex scalar: x = alpha * x
+
+    private static volatile MethodHandle zscalHandle;
+
+    private static final FunctionDescriptor ZSCAL_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.JAVA_INT,       // n: int (number of complex elements)
+        ValueLayout.ADDRESS,        // alpha: void* (pointer to complex scalar, 2 doubles)
+        ValueLayout.ADDRESS,        // x: void* (complex array, interleaved doubles)
+        ValueLayout.JAVA_INT        // incx: int (stride in complex numbers)
+    );
+
+    public static MethodHandle zscal() {
+        if (zscalHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (zscalHandle == null) {
+                    zscalHandle = AccelerateLoader.downcall("cblas_zscal", ZSCAL_DESC);
+                }
+            }
+        }
+        return zscalHandle;
+    }
+
+    /**
+     * Scale complex vector by complex scalar: x = alpha * x
+     * @param n Number of complex elements
+     * @param alpha Pointer to complex scalar (2 doubles: real, imag)
+     * @param x Complex vector (interleaved doubles) - modified in place
+     * @param incx Stride for x in complex numbers
+     */
+    public static void callZscal(int n, MemorySegment alpha, MemorySegment x, int incx) throws Throwable {
+        zscal().invokeExact(n, alpha, x, incx);
+    }
+
+    // ========== cblas_zdscal ==========
+    // void cblas_zdscal(int n, double alpha, void* x, int incx)
+    // Scales complex vector by real scalar: x = alpha * x
+
+    private static volatile MethodHandle zdscalHandle;
+
+    private static final FunctionDescriptor ZDSCAL_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.JAVA_INT,       // n: int (number of complex elements)
+        ValueLayout.JAVA_DOUBLE,    // alpha: double (real scalar)
+        ValueLayout.ADDRESS,        // x: void* (complex array, interleaved doubles)
+        ValueLayout.JAVA_INT        // incx: int (stride in complex numbers)
+    );
+
+    public static MethodHandle zdscal() {
+        if (zdscalHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (zdscalHandle == null) {
+                    zdscalHandle = AccelerateLoader.downcall("cblas_zdscal", ZDSCAL_DESC);
+                }
+            }
+        }
+        return zdscalHandle;
+    }
+
+    /**
+     * Scale complex vector by real scalar: x = alpha * x
+     * @param n Number of complex elements
+     * @param alpha Real scalar multiplier
+     * @param x Complex vector (interleaved doubles) - modified in place
+     * @param incx Stride for x in complex numbers
+     */
+    public static void callZdscal(int n, double alpha, MemorySegment x, int incx) throws Throwable {
+        zdscal().invokeExact(n, alpha, x, incx);
+    }
+
+    // ========== cblas_zcopy ==========
+    // void cblas_zcopy(int n, void* x, int incx, void* y, int incy)
+    // Copies complex vector: y = x
+
+    private static volatile MethodHandle zcopyHandle;
+
+    private static final FunctionDescriptor ZCOPY_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.JAVA_INT,       // n: int (number of complex elements)
+        ValueLayout.ADDRESS,        // x: void* (source complex array)
+        ValueLayout.JAVA_INT,       // incx: int (stride for x)
+        ValueLayout.ADDRESS,        // y: void* (destination complex array)
+        ValueLayout.JAVA_INT        // incy: int (stride for y)
+    );
+
+    public static MethodHandle zcopy() {
+        if (zcopyHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (zcopyHandle == null) {
+                    zcopyHandle = AccelerateLoader.downcall("cblas_zcopy", ZCOPY_DESC);
+                }
+            }
+        }
+        return zcopyHandle;
+    }
+
+    /**
+     * Copy complex vector: y = x
+     * @param n Number of complex elements
+     * @param x Source complex vector (interleaved doubles)
+     * @param incx Stride for x in complex numbers
+     * @param y Destination complex vector - modified in place
+     * @param incy Stride for y in complex numbers
+     */
+    public static void callZcopy(int n, MemorySegment x, int incx, MemorySegment y, int incy) throws Throwable {
+        zcopy().invokeExact(n, x, incx, y, incy);
+    }
+
+    // ========== cblas_zaxpy ==========
+    // void cblas_zaxpy(int n, void* alpha, void* x, int incx, void* y, int incy)
+    // Computes y = alpha * x + y for complex vectors
+
+    private static volatile MethodHandle zaxpyHandle;
+
+    private static final FunctionDescriptor ZAXPY_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.JAVA_INT,       // n: int (number of complex elements)
+        ValueLayout.ADDRESS,        // alpha: void* (pointer to complex scalar, 2 doubles)
+        ValueLayout.ADDRESS,        // x: void* (complex array)
+        ValueLayout.JAVA_INT,       // incx: int (stride for x)
+        ValueLayout.ADDRESS,        // y: void* (complex array) - modified in place
+        ValueLayout.JAVA_INT        // incy: int (stride for y)
+    );
+
+    public static MethodHandle zaxpy() {
+        if (zaxpyHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (zaxpyHandle == null) {
+                    zaxpyHandle = AccelerateLoader.downcall("cblas_zaxpy", ZAXPY_DESC);
+                }
+            }
+        }
+        return zaxpyHandle;
+    }
+
+    /**
+     * Compute y = alpha * x + y for complex vectors
+     * @param n Number of complex elements
+     * @param alpha Pointer to complex scalar (2 doubles: real, imag)
+     * @param x Input complex vector (interleaved doubles)
+     * @param incx Stride for x in complex numbers
+     * @param y Input/output complex vector - modified in place
+     * @param incy Stride for y in complex numbers
+     */
+    public static void callZaxpy(int n, MemorySegment alpha, MemorySegment x, int incx, MemorySegment y, int incy) throws Throwable {
+        zaxpy().invokeExact(n, alpha, x, incx, y, incy);
+    }
+
+    // ========== cblas_zgemv ==========
+    // void cblas_zgemv(int order, int trans, int M, int N, void* alpha,
+    //                  void* A, int lda, void* x, int incx,
+    //                  void* beta, void* y, int incy)
+    // General complex matrix-vector multiplication: y = alpha * op(A) * x + beta * y
+
+    private static volatile MethodHandle zgemvHandle;
+
+    private static final FunctionDescriptor ZGEMV_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.JAVA_INT,       // order: int (CblasRowMajor=101, CblasColMajor=102)
+        ValueLayout.JAVA_INT,       // trans: int (CblasNoTrans=111, CblasTrans=112, CblasConjTrans=113)
+        ValueLayout.JAVA_INT,       // M: int (rows of A)
+        ValueLayout.JAVA_INT,       // N: int (cols of A)
+        ValueLayout.ADDRESS,        // alpha: void* (complex scalar)
+        ValueLayout.ADDRESS,        // A: void* (complex matrix)
+        ValueLayout.JAVA_INT,       // lda: int (leading dimension of A)
+        ValueLayout.ADDRESS,        // x: void* (complex vector)
+        ValueLayout.JAVA_INT,       // incx: int
+        ValueLayout.ADDRESS,        // beta: void* (complex scalar)
+        ValueLayout.ADDRESS,        // y: void* (complex vector) - result
+        ValueLayout.JAVA_INT        // incy: int
+    );
+
+    public static MethodHandle zgemv() {
+        if (zgemvHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (zgemvHandle == null) {
+                    zgemvHandle = AccelerateLoader.downcall("cblas_zgemv", ZGEMV_DESC);
+                }
+            }
+        }
+        return zgemvHandle;
+    }
+
+    /**
+     * General complex matrix-vector multiplication: y = alpha * op(A) * x + beta * y
+     * @param order Matrix storage order (CblasColMajor=102 or CblasRowMajor=101)
+     * @param trans Transpose A (CblasNoTrans=111, CblasTrans=112, CblasConjTrans=113)
+     * @param m Number of rows of A
+     * @param n Number of columns of A
+     * @param alpha Pointer to complex scalar
+     * @param a Complex matrix A
+     * @param lda Leading dimension of A
+     * @param x Complex vector x
+     * @param incx Stride for x
+     * @param beta Pointer to complex scalar
+     * @param y Complex vector y - result stored here
+     * @param incy Stride for y
+     */
+    public static void callZgemv(int order, int trans, int m, int n,
+                                  MemorySegment alpha, MemorySegment a, int lda,
+                                  MemorySegment x, int incx,
+                                  MemorySegment beta, MemorySegment y, int incy) throws Throwable {
+        zgemv().invokeExact(order, trans, m, n, alpha, a, lda, x, incx, beta, y, incy);
+    }
+
+    // ========== cblas_zgemm ==========
+    // void cblas_zgemm(int order, int transA, int transB, int M, int N, int K,
+    //                  void* alpha, void* A, int lda, void* B, int ldb,
+    //                  void* beta, void* C, int ldc)
+    // General complex matrix-matrix multiplication: C = alpha * op(A) * op(B) + beta * C
+
+    private static volatile MethodHandle zgemmHandle;
+
+    private static final FunctionDescriptor ZGEMM_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.JAVA_INT,       // order: int (CblasRowMajor=101, CblasColMajor=102)
+        ValueLayout.JAVA_INT,       // transA: int (CblasNoTrans=111, CblasTrans=112, CblasConjTrans=113)
+        ValueLayout.JAVA_INT,       // transB: int
+        ValueLayout.JAVA_INT,       // M: int (rows of op(A) and C)
+        ValueLayout.JAVA_INT,       // N: int (cols of op(B) and C)
+        ValueLayout.JAVA_INT,       // K: int (cols of op(A), rows of op(B))
+        ValueLayout.ADDRESS,        // alpha: void* (complex scalar)
+        ValueLayout.ADDRESS,        // A: void* (complex matrix)
+        ValueLayout.JAVA_INT,       // lda: int (leading dimension of A)
+        ValueLayout.ADDRESS,        // B: void* (complex matrix)
+        ValueLayout.JAVA_INT,       // ldb: int (leading dimension of B)
+        ValueLayout.ADDRESS,        // beta: void* (complex scalar)
+        ValueLayout.ADDRESS,        // C: void* (complex matrix) - result
+        ValueLayout.JAVA_INT        // ldc: int (leading dimension of C)
+    );
+
+    public static MethodHandle zgemm() {
+        if (zgemmHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (zgemmHandle == null) {
+                    zgemmHandle = AccelerateLoader.downcall("cblas_zgemm", ZGEMM_DESC);
+                }
+            }
+        }
+        return zgemmHandle;
+    }
+
+    /**
+     * General complex matrix-matrix multiplication: C = alpha * op(A) * op(B) + beta * C
+     * @param order Matrix storage order (CblasColMajor=102 or CblasRowMajor=101)
+     * @param transA Transpose A (CblasNoTrans=111, CblasTrans=112, CblasConjTrans=113)
+     * @param transB Transpose B (CblasNoTrans=111, CblasTrans=112, CblasConjTrans=113)
+     * @param m Number of rows of C (and op(A))
+     * @param n Number of columns of C (and op(B))
+     * @param k Number of columns of op(A) and rows of op(B)
+     * @param alpha Pointer to complex scalar
+     * @param a Complex matrix A
+     * @param lda Leading dimension of A
+     * @param b Complex matrix B
+     * @param ldb Leading dimension of B
+     * @param beta Pointer to complex scalar
+     * @param c Complex matrix C - result stored here
+     * @param ldc Leading dimension of C
+     */
+    public static void callZgemm(int order, int transA, int transB,
+                                  int m, int n, int k,
+                                  MemorySegment alpha, MemorySegment a, int lda,
+                                  MemorySegment b, int ldb,
+                                  MemorySegment beta, MemorySegment c, int ldc) throws Throwable {
+        zgemm().invokeExact(order, transA, transB, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc);
+    }
+
+    // ==========================================================================
+    // Double-Precision Complex (z-prefix) LAPACK Functions
+    // ==========================================================================
+    // Complex values are stored as interleaved doubles [real0, imag0, real1, imag1, ...]
+    // LAPACK uses Fortran calling conventions - all parameters are pointers
+
+    // ========== zgetrf_ ==========
+    // void zgetrf_(int* M, int* N, doublecomplex* A, int* LDA, int* IPIV, int* INFO)
+    // Computes LU factorization with partial pivoting: P*A = L*U (complex)
+
+    private static volatile MethodHandle zgetrfHandle;
+
+    private static final FunctionDescriptor ZGETRF_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // M: int* (number of rows)
+        ValueLayout.ADDRESS,        // N: int* (number of columns)
+        ValueLayout.ADDRESS,        // A: doublecomplex* (matrix, column-major, interleaved)
+        ValueLayout.ADDRESS,        // LDA: int* (leading dimension)
+        ValueLayout.ADDRESS,        // IPIV: int* (pivot indices output)
+        ValueLayout.ADDRESS         // INFO: int* (result status)
+    );
+
+    public static MethodHandle zgetrf() {
+        if (zgetrfHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (zgetrfHandle == null) {
+                    zgetrfHandle = AccelerateLoader.downcall("zgetrf_", ZGETRF_DESC);
+                }
+            }
+        }
+        return zgetrfHandle;
+    }
+
+    /**
+     * Compute LU factorization with partial pivoting (complex): P*A = L*U
+     */
+    public static void callZgetrf(MemorySegment m, MemorySegment n, MemorySegment a,
+                                   MemorySegment lda, MemorySegment ipiv, MemorySegment info) throws Throwable {
+        zgetrf().invokeExact(m, n, a, lda, ipiv, info);
+    }
+
+    // ========== zgeqrf_ ==========
+    // void zgeqrf_(int* M, int* N, doublecomplex* A, int* LDA, doublecomplex* TAU,
+    //              doublecomplex* WORK, int* LWORK, int* INFO)
+    // Computes QR factorization (complex)
+
+    private static volatile MethodHandle zgeqrfHandle;
+
+    private static final FunctionDescriptor ZGEQRF_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // M: int* (number of rows)
+        ValueLayout.ADDRESS,        // N: int* (number of columns)
+        ValueLayout.ADDRESS,        // A: doublecomplex* (matrix, column-major)
+        ValueLayout.ADDRESS,        // LDA: int* (leading dimension of A)
+        ValueLayout.ADDRESS,        // TAU: doublecomplex* (scalar factors of Householder reflectors)
+        ValueLayout.ADDRESS,        // WORK: doublecomplex* (workspace)
+        ValueLayout.ADDRESS,        // LWORK: int* (workspace size, -1 for query)
+        ValueLayout.ADDRESS         // INFO: int* (result status)
+    );
+
+    public static MethodHandle zgeqrf() {
+        if (zgeqrfHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (zgeqrfHandle == null) {
+                    zgeqrfHandle = AccelerateLoader.downcall("zgeqrf_", ZGEQRF_DESC);
+                }
+            }
+        }
+        return zgeqrfHandle;
+    }
+
+    /**
+     * Compute QR factorization (complex): A = Q*R
+     */
+    public static void callZgeqrf(MemorySegment m, MemorySegment n, MemorySegment a,
+                                   MemorySegment lda, MemorySegment tau, MemorySegment work,
+                                   MemorySegment lwork, MemorySegment info) throws Throwable {
+        zgeqrf().invokeExact(m, n, a, lda, tau, work, lwork, info);
+    }
+
+    // ========== zungqr_ ==========
+    // void zungqr_(int* M, int* N, int* K, doublecomplex* A, int* LDA, doublecomplex* TAU,
+    //              doublecomplex* WORK, int* LWORK, int* INFO)
+    // Generate Q from Householder reflectors (complex) - note: zungqr not zorgqr for complex
+
+    private static volatile MethodHandle zungqrHandle;
+
+    private static final FunctionDescriptor ZUNGQR_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // M: int* (number of rows of Q)
+        ValueLayout.ADDRESS,        // N: int* (number of columns of Q to generate)
+        ValueLayout.ADDRESS,        // K: int* (number of reflectors)
+        ValueLayout.ADDRESS,        // A: doublecomplex* (input: Householder vectors, output: Q)
+        ValueLayout.ADDRESS,        // LDA: int* (leading dimension of A)
+        ValueLayout.ADDRESS,        // TAU: doublecomplex* (scalar factors from zgeqrf)
+        ValueLayout.ADDRESS,        // WORK: doublecomplex* (workspace)
+        ValueLayout.ADDRESS,        // LWORK: int* (workspace size, -1 for query)
+        ValueLayout.ADDRESS         // INFO: int* (result status)
+    );
+
+    public static MethodHandle zungqr() {
+        if (zungqrHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (zungqrHandle == null) {
+                    zungqrHandle = AccelerateLoader.downcall("zungqr_", ZUNGQR_DESC);
+                }
+            }
+        }
+        return zungqrHandle;
+    }
+
+    /**
+     * Generate explicit Q matrix from Householder reflectors (complex)
+     */
+    public static void callZungqr(MemorySegment m, MemorySegment n, MemorySegment k,
+                                   MemorySegment a, MemorySegment lda, MemorySegment tau,
+                                   MemorySegment work, MemorySegment lwork, MemorySegment info) throws Throwable {
+        zungqr().invokeExact(m, n, k, a, lda, tau, work, lwork, info);
+    }
+
+    // ========== zgesdd_ ==========
+    // void zgesdd_(char* JOBZ, int* M, int* N, doublecomplex* A, int* LDA,
+    //              double* S, doublecomplex* U, int* LDU, doublecomplex* VT, int* LDVT,
+    //              doublecomplex* WORK, int* LWORK, double* RWORK, int* IWORK, int* INFO)
+    // SVD using divide-and-conquer (complex)
+    // Note: singular values S are real (double array), not complex
+
+    private static volatile MethodHandle zgesddHandle;
+
+    private static final FunctionDescriptor ZGESDD_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // JOBZ: char*
+        ValueLayout.ADDRESS,        // M: int*
+        ValueLayout.ADDRESS,        // N: int*
+        ValueLayout.ADDRESS,        // A: doublecomplex*
+        ValueLayout.ADDRESS,        // LDA: int*
+        ValueLayout.ADDRESS,        // S: double* (singular values - real)
+        ValueLayout.ADDRESS,        // U: doublecomplex*
+        ValueLayout.ADDRESS,        // LDU: int*
+        ValueLayout.ADDRESS,        // VT: doublecomplex*
+        ValueLayout.ADDRESS,        // LDVT: int*
+        ValueLayout.ADDRESS,        // WORK: doublecomplex*
+        ValueLayout.ADDRESS,        // LWORK: int*
+        ValueLayout.ADDRESS,        // RWORK: double* (real workspace)
+        ValueLayout.ADDRESS,        // IWORK: int*
+        ValueLayout.ADDRESS         // INFO: int*
+    );
+
+    public static MethodHandle zgesdd() {
+        if (zgesddHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (zgesddHandle == null) {
+                    zgesddHandle = AccelerateLoader.downcall("zgesdd_", ZGESDD_DESC);
+                }
+            }
+        }
+        return zgesddHandle;
+    }
+
+    /**
+     * SVD decomposition using divide-and-conquer (complex): A = U * SIGMA * V^H
+     * Note: Singular values are real doubles, U and VT are complex.
+     */
+    public static void callZgesdd(MemorySegment jobz, MemorySegment m, MemorySegment n,
+                                  MemorySegment a, MemorySegment lda,
+                                  MemorySegment s, MemorySegment u, MemorySegment ldu,
+                                  MemorySegment vt, MemorySegment ldvt,
+                                  MemorySegment work, MemorySegment lwork,
+                                  MemorySegment rwork, MemorySegment iwork, MemorySegment info) throws Throwable {
+        zgesdd().invokeExact(jobz, m, n, a, lda, s, u, ldu, vt, ldvt, work, lwork, rwork, iwork, info);
+    }
+
+    // ========== zgeev_ ==========
+    // void zgeev_(char* JOBVL, char* JOBVR, int* N, doublecomplex* A, int* LDA,
+    //             doublecomplex* W, doublecomplex* VL, int* LDVL,
+    //             doublecomplex* VR, int* LDVR, doublecomplex* WORK, int* LWORK,
+    //             double* RWORK, int* INFO)
+    // Eigenvalue decomposition (complex) - eigenvalues are complex (W), not split into WR/WI
+
+    private static volatile MethodHandle zgeevHandle;
+
+    private static final FunctionDescriptor ZGEEV_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // JOBVL: char*
+        ValueLayout.ADDRESS,        // JOBVR: char*
+        ValueLayout.ADDRESS,        // N: int*
+        ValueLayout.ADDRESS,        // A: doublecomplex*
+        ValueLayout.ADDRESS,        // LDA: int*
+        ValueLayout.ADDRESS,        // W: doublecomplex* (eigenvalues - complex)
+        ValueLayout.ADDRESS,        // VL: doublecomplex* (left eigenvectors)
+        ValueLayout.ADDRESS,        // LDVL: int*
+        ValueLayout.ADDRESS,        // VR: doublecomplex* (right eigenvectors)
+        ValueLayout.ADDRESS,        // LDVR: int*
+        ValueLayout.ADDRESS,        // WORK: doublecomplex*
+        ValueLayout.ADDRESS,        // LWORK: int*
+        ValueLayout.ADDRESS,        // RWORK: double* (real workspace)
+        ValueLayout.ADDRESS         // INFO: int*
+    );
+
+    public static MethodHandle zgeev() {
+        if (zgeevHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (zgeevHandle == null) {
+                    zgeevHandle = AccelerateLoader.downcall("zgeev_", ZGEEV_DESC);
+                }
+            }
+        }
+        return zgeevHandle;
+    }
+
+    /**
+     * Eigenvalue decomposition of a general complex matrix.
+     * Eigenvalues W are complex (stored as interleaved doubles).
+     */
+    public static void callZgeev(MemorySegment jobvl, MemorySegment jobvr,
+                                 MemorySegment n, MemorySegment a, MemorySegment lda,
+                                 MemorySegment w,
+                                 MemorySegment vl, MemorySegment ldvl,
+                                 MemorySegment vr, MemorySegment ldvr,
+                                 MemorySegment work, MemorySegment lwork,
+                                 MemorySegment rwork, MemorySegment info) throws Throwable {
+        zgeev().invokeExact(jobvl, jobvr, n, a, lda, w, vl, ldvl, vr, ldvr, work, lwork, rwork, info);
+    }
+
+    // ========== zheev_ ==========
+    // void zheev_(char* JOBZ, char* UPLO, int* N, doublecomplex* A, int* LDA,
+    //             double* W, doublecomplex* WORK, int* LWORK, double* RWORK, int* INFO)
+    // Hermitian eigenvalue decomposition (eigenvalues are real for Hermitian matrices)
+
+    private static volatile MethodHandle zheevHandle;
+
+    private static final FunctionDescriptor ZHEEV_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // JOBZ: char* ('N'=eigenvalues only, 'V'=eigenvalues+eigenvectors)
+        ValueLayout.ADDRESS,        // UPLO: char* ('U'=upper, 'L'=lower)
+        ValueLayout.ADDRESS,        // N: int*
+        ValueLayout.ADDRESS,        // A: doublecomplex* (Hermitian matrix, column-major)
+        ValueLayout.ADDRESS,        // LDA: int*
+        ValueLayout.ADDRESS,        // W: double* (eigenvalues - real for Hermitian)
+        ValueLayout.ADDRESS,        // WORK: doublecomplex*
+        ValueLayout.ADDRESS,        // LWORK: int*
+        ValueLayout.ADDRESS,        // RWORK: double* (real workspace, size 3*N-2)
+        ValueLayout.ADDRESS         // INFO: int*
+    );
+
+    public static MethodHandle zheev() {
+        if (zheevHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (zheevHandle == null) {
+                    zheevHandle = AccelerateLoader.downcall("zheev_", ZHEEV_DESC);
+                }
+            }
+        }
+        return zheevHandle;
+    }
+
+    /**
+     * Hermitian eigenvalue decomposition (complex matrix with real eigenvalues).
+     * Eigenvalues W are real (double array) for Hermitian matrices.
+     */
+    public static void callZheev(MemorySegment jobz, MemorySegment uplo,
+                                 MemorySegment n, MemorySegment a, MemorySegment lda,
+                                 MemorySegment w, MemorySegment work, MemorySegment lwork,
+                                 MemorySegment rwork, MemorySegment info) throws Throwable {
+        zheev().invokeExact(jobz, uplo, n, a, lda, w, work, lwork, rwork, info);
+    }
+
+    // ========== zgesv_ ==========
+    // void zgesv_(int* N, int* NRHS, doublecomplex* A, int* LDA, int* IPIV,
+    //             doublecomplex* B, int* LDB, int* INFO)
+    // Linear system solver (complex)
+
+    private static volatile MethodHandle zgesvHandle;
+
+    private static final FunctionDescriptor ZGESV_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // N: int*
+        ValueLayout.ADDRESS,        // NRHS: int*
+        ValueLayout.ADDRESS,        // A: doublecomplex*
+        ValueLayout.ADDRESS,        // LDA: int*
+        ValueLayout.ADDRESS,        // IPIV: int*
+        ValueLayout.ADDRESS,        // B: doublecomplex*
+        ValueLayout.ADDRESS,        // LDB: int*
+        ValueLayout.ADDRESS         // INFO: int*
+    );
+
+    public static MethodHandle zgesv() {
+        if (zgesvHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (zgesvHandle == null) {
+                    zgesvHandle = AccelerateLoader.downcall("zgesv_", ZGESV_DESC);
+                }
+            }
+        }
+        return zgesvHandle;
+    }
+
+    /**
+     * Solve complex linear system A*X = B
+     */
+    public static void callZgesv(MemorySegment n, MemorySegment nrhs,
+                                 MemorySegment a, MemorySegment lda, MemorySegment ipiv,
+                                 MemorySegment b, MemorySegment ldb,
+                                 MemorySegment info) throws Throwable {
+        zgesv().invokeExact(n, nrhs, a, lda, ipiv, b, ldb, info);
+    }
+
+    // ========== zgels_ ==========
+    // void zgels_(char* TRANS, int* M, int* N, int* NRHS, doublecomplex* A, int* LDA,
+    //             doublecomplex* B, int* LDB, doublecomplex* WORK, int* LWORK, int* INFO)
+    // Least squares solver (complex)
+
+    private static volatile MethodHandle zgelsHandle;
+
+    private static final FunctionDescriptor ZGELS_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // TRANS: char* ('N'=no transpose, 'C'=conjugate transpose)
+        ValueLayout.ADDRESS,        // M: int*
+        ValueLayout.ADDRESS,        // N: int*
+        ValueLayout.ADDRESS,        // NRHS: int*
+        ValueLayout.ADDRESS,        // A: doublecomplex*
+        ValueLayout.ADDRESS,        // LDA: int*
+        ValueLayout.ADDRESS,        // B: doublecomplex*
+        ValueLayout.ADDRESS,        // LDB: int*
+        ValueLayout.ADDRESS,        // WORK: doublecomplex*
+        ValueLayout.ADDRESS,        // LWORK: int*
+        ValueLayout.ADDRESS         // INFO: int*
+    );
+
+    public static MethodHandle zgels() {
+        if (zgelsHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (zgelsHandle == null) {
+                    zgelsHandle = AccelerateLoader.downcall("zgels_", ZGELS_DESC);
+                }
+            }
+        }
+        return zgelsHandle;
+    }
+
+    /**
+     * Solve overdetermined or underdetermined complex linear systems
+     */
+    public static void callZgels(MemorySegment trans, MemorySegment m, MemorySegment n,
+                                 MemorySegment nrhs, MemorySegment a, MemorySegment lda,
+                                 MemorySegment b, MemorySegment ldb,
+                                 MemorySegment work, MemorySegment lwork,
+                                 MemorySegment info) throws Throwable {
+        zgels().invokeExact(trans, m, n, nrhs, a, lda, b, ldb, work, lwork, info);
+    }
+
+    // ========== zgetri_ ==========
+    // void zgetri_(int* N, doublecomplex* A, int* LDA, int* IPIV,
+    //              doublecomplex* WORK, int* LWORK, int* INFO)
+    // Matrix inverse (complex)
+
+    private static volatile MethodHandle zgetriHandle;
+
+    private static final FunctionDescriptor ZGETRI_DESC = FunctionDescriptor.ofVoid(
+        ValueLayout.ADDRESS,        // N: int*
+        ValueLayout.ADDRESS,        // A: doublecomplex*
+        ValueLayout.ADDRESS,        // LDA: int*
+        ValueLayout.ADDRESS,        // IPIV: int*
+        ValueLayout.ADDRESS,        // WORK: doublecomplex*
+        ValueLayout.ADDRESS,        // LWORK: int*
+        ValueLayout.ADDRESS         // INFO: int*
+    );
+
+    public static MethodHandle zgetri() {
+        if (zgetriHandle == null) {
+            synchronized (MethodHandles.class) {
+                if (zgetriHandle == null) {
+                    zgetriHandle = AccelerateLoader.downcall("zgetri_", ZGETRI_DESC);
+                }
+            }
+        }
+        return zgetriHandle;
+    }
+
+    /**
+     * Compute complex matrix inverse using LU factorization
+     */
+    public static void callZgetri(MemorySegment n, MemorySegment a, MemorySegment lda,
+                                  MemorySegment ipiv, MemorySegment work, MemorySegment lwork,
+                                  MemorySegment info) throws Throwable {
+        zgetri().invokeExact(n, a, lda, ipiv, work, lwork, info);
     }
 
     // Private constructor to prevent instantiation

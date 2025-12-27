@@ -23,11 +23,20 @@
    Uses BLAS dscal function (x = alpha*x).
 
    For broadcasting (scalar + matrix), the scalar is broadcast across
-   all elements of the matrix."
+   all elements of the matrix.
+
+   Cross-Type Coercion:
+   - double + float -> double (widening float to double)
+   - double + complex -> complex (widening double to complex)
+   Type hierarchy: float -> double -> complex"
   (:require [clojure.core.matrix.protocols :as mp]
             [metalmatrix.impl.base :as base]
+            [metalmatrix.impl.float :as float-base]
+            [metalmatrix.impl.complex :as complex-base]
             [metalmatrix.native.ffi :as ffi])
   (:import (metalmatrix.impl.base AccelerateMatrix)
+           (metalmatrix.impl.float AccelerateFloatMatrix)
+           (metalmatrix.impl.complex AccelerateComplexMatrix)
            (java.lang.foreign Arena MemorySegment ValueLayout)
            (mm.ffi MethodHandles)))
 
@@ -133,11 +142,32 @@
 
 (defn- to-accelerate-matrix
   "Convert value to AccelerateMatrix if it isn't already.
-   Handles: AccelerateMatrix (identity), scalars, nested vectors."
+   Handles: AccelerateMatrix (identity), AccelerateFloatMatrix (widening),
+   scalars, and nested vectors."
   [x]
   (cond
+    ;; Same type - no conversion needed
     (instance? AccelerateMatrix x) x
+
+    ;; Scalar - create 1x1 matrix
     (number? x) (base/->accelerate-matrix [[(double x)]])
+
+    ;; Widening from float - promote to double
+    (instance? AccelerateFloatMatrix x)
+    (let [m ^AccelerateFloatMatrix x
+          rows (.-rows m)
+          cols (.-cols m)
+          data (vec (for [i (range rows)]
+                      (vec (for [j (range cols)]
+                             (double (float-base/mget m i j))))))]
+      (base/->accelerate-matrix data))
+
+    ;; AccelerateComplexMatrix - cannot narrow (would lose imaginary part)
+    ;; Return nil to signal the caller should promote to complex instead
+    (instance? AccelerateComplexMatrix x)
+    nil
+
+    ;; Other types - try to convert as nested vectors
     :else (base/->accelerate-matrix x)))
 
 (defn- scale-matrix!
@@ -161,7 +191,7 @@
     ;; Add matrix a and b element-wise, returning a new matrix.
     ;; Handles: matrix+matrix, matrix+scalar, scalar+matrix (via protocols)
     (cond
-      ;; Matrix + Matrix case
+      ;; Same type - use double BLAS
       (instance? AccelerateMatrix b)
       (do
         (ensure-compatible-shapes a b)
@@ -173,16 +203,30 @@
       (number? b)
       (add-scalar-to-matrix a (double b))
 
+      ;; Cross-type: double + float -> double (widen float to double)
+      (instance? AccelerateFloatMatrix b)
+      (let [b-promoted (to-accelerate-matrix b)]
+        (mp/matrix-add a b-promoted))
+
+      ;; Cross-type: double + complex -> complex (promote double to complex)
+      (instance? AccelerateComplexMatrix b)
+      (let [a-promoted (complex-base/from-real-matrix (base/matrix->nested-vectors a))]
+        (mp/matrix-add a-promoted b))
+
       ;; Matrix + other (try to convert to matrix)
       :else
-      (let [b-matrix (to-accelerate-matrix b)]
-        (mp/matrix-add a b-matrix))))
+      (if-let [b-matrix (to-accelerate-matrix b)]
+        (mp/matrix-add a b-matrix)
+        ;; If conversion failed (e.g., complex), try promoting a to complex
+        (let [a-promoted (complex-base/from-real-matrix (base/matrix->nested-vectors a))
+              b-complex (complex-base/->accelerate-complex-matrix b)]
+          (mp/matrix-add a-promoted b-complex)))))
 
   (matrix-sub [a b]
     ;; Subtract matrix b from matrix a element-wise, returning a new matrix.
     ;; Handles: matrix-matrix, matrix-scalar, scalar-matrix (via protocols)
     (cond
-      ;; Matrix - Matrix case
+      ;; Same type - use double BLAS
       (instance? AccelerateMatrix b)
       (do
         (ensure-compatible-shapes a b)
@@ -194,10 +238,24 @@
       (number? b)
       (subtract-scalar-from-matrix a (double b))
 
+      ;; Cross-type: double - float -> double (widen float to double)
+      (instance? AccelerateFloatMatrix b)
+      (let [b-promoted (to-accelerate-matrix b)]
+        (mp/matrix-sub a b-promoted))
+
+      ;; Cross-type: double - complex -> complex (promote double to complex)
+      (instance? AccelerateComplexMatrix b)
+      (let [a-promoted (complex-base/from-real-matrix (base/matrix->nested-vectors a))]
+        (mp/matrix-sub a-promoted b))
+
       ;; Matrix - other (try to convert to matrix)
       :else
-      (let [b-matrix (to-accelerate-matrix b)]
-        (mp/matrix-sub a b-matrix)))))
+      (if-let [b-matrix (to-accelerate-matrix b)]
+        (mp/matrix-sub a b-matrix)
+        ;; If conversion failed (e.g., complex), try promoting a to complex
+        (let [a-promoted (complex-base/from-real-matrix (base/matrix->nested-vectors a))
+              b-complex (complex-base/->accelerate-complex-matrix b)]
+          (mp/matrix-sub a-promoted b-complex))))))
 
 ;; =============================================================================
 ;; PMatrixAddMutable Protocol Implementation
@@ -418,7 +476,7 @@
     ;; Element-wise multiplication of a and b, returning a new matrix.
     ;; Handles: matrix*matrix, matrix*scalar
     (cond
-      ;; Matrix * Matrix case (element-wise)
+      ;; Same type - use double BLAS
       (instance? AccelerateMatrix b)
       (do
         (ensure-compatible-shapes a b)
@@ -429,16 +487,28 @@
       (number? b)
       (multiply-matrix-by-scalar a (double b))
 
+      ;; Cross-type: double * float -> double (widen float to double)
+      (instance? AccelerateFloatMatrix b)
+      (let [b-promoted (to-accelerate-matrix b)]
+        (mp/element-multiply a b-promoted))
+
+      ;; Cross-type: double * complex -> complex (promote double to complex)
+      (instance? AccelerateComplexMatrix b)
+      (let [a-promoted (complex-base/from-real-matrix (base/matrix->nested-vectors a))]
+        (mp/element-multiply a-promoted b))
+
       ;; Matrix * other (try to convert to matrix)
       :else
-      (let [b-matrix (to-accelerate-matrix b)]
-        (mp/element-multiply a b-matrix))))
+      (if-let [b-matrix (to-accelerate-matrix b)]
+        (mp/element-multiply a b-matrix)
+        (let [a-promoted (complex-base/from-real-matrix (base/matrix->nested-vectors a))]
+          (mp/element-multiply a-promoted (complex-base/->accelerate-complex-matrix b))))))
 
   (matrix-multiply [a b]
     ;; True matrix multiplication A * B using cblas_dgemm
     ;; Returns a new matrix C = A * B
     (cond
-      ;; Matrix * Matrix case
+      ;; Same type - use double BLAS
       (instance? AccelerateMatrix b)
       (do
         (ensure-multiply-compatible-shapes a b)
@@ -452,10 +522,22 @@
       (number? b)
       (mp/scale a (double b))
 
+      ;; Cross-type: double @ float -> double (widen float to double)
+      (instance? AccelerateFloatMatrix b)
+      (let [b-promoted (to-accelerate-matrix b)]
+        (mp/matrix-multiply a b-promoted))
+
+      ;; Cross-type: double @ complex -> complex (promote double to complex)
+      (instance? AccelerateComplexMatrix b)
+      (let [a-promoted (complex-base/from-real-matrix (base/matrix->nested-vectors a))]
+        (mp/matrix-multiply a-promoted b))
+
       ;; Matrix * other (try to convert to matrix)
       :else
-      (let [b-matrix (to-accelerate-matrix b)]
-        (mp/matrix-multiply a b-matrix)))))
+      (if-let [b-matrix (to-accelerate-matrix b)]
+        (mp/matrix-multiply a b-matrix)
+        (let [a-promoted (complex-base/from-real-matrix (base/matrix->nested-vectors a))]
+          (mp/matrix-multiply a-promoted (complex-base/->accelerate-complex-matrix b)))))))
 
 ;; =============================================================================
 ;; PMatrixDivide Protocol Implementation (Element-wise)

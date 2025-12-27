@@ -1,8 +1,10 @@
 (ns metalmatrix.impl.protocols.matrix-ops-test
-  "Tests for PMatrixOps protocol (partial) in metalmatrix.impl.protocols.matrix-ops.
+  "Tests for PMatrixOps protocol in metalmatrix.impl.protocols.matrix-ops.
 
    Verifies:
    - trace: sum of diagonal elements for square matrices
+   - determinant: matrix determinant via LU decomposition
+   - inverse: matrix inverse via LU + getri
 
    Test categories:
    - Identity matrix trace: trace(I_n) = n
@@ -15,6 +17,16 @@
             [metalmatrix.impl.protocols.mandatory]   ; Load mandatory protocols
             [metalmatrix.impl.base :as base])
   (:import (metalmatrix.impl.base AccelerateMatrix)))
+
+;; =============================================================================
+;; Helper Functions
+;; =============================================================================
+
+(defn approx=
+  "Check if two numbers are approximately equal within epsilon."
+  ([a b] (approx= a b 1e-10))
+  ([a b epsilon]
+   (< (Math/abs (- (double a) (double b))) epsilon)))
 
 ;; =============================================================================
 ;; PMatrixOps: Trace of Identity Matrix Tests
@@ -181,19 +193,46 @@
             "Trace should correctly sum large floating point values")))))
 
 ;; =============================================================================
-;; PMatrixOps: Determinant and Inverse (Not Yet Implemented)
+;; PMatrixOps: Determinant and Inverse (Phase 3 - Now Implemented)
 ;; =============================================================================
 
-(deftest determinant-not-implemented-test
-  (testing "determinant throws UnsupportedOperationException"
+(deftest determinant-test
+  (testing "determinant of 2x2 matrix"
     (with-open [m (base/->accelerate-matrix [[1 2] [3 4]])]
-      (is (thrown? UnsupportedOperationException
-                   (mp/determinant m))
-          "determinant should throw as it's deferred to Phase 3"))))
+      ;; det = 1*4 - 2*3 = -2
+      (is (approx= -2.0 (mp/determinant m) 1e-10)
+          "determinant should be -2 for [[1 2] [3 4]]")))
 
-(deftest inverse-not-implemented-test
-  (testing "inverse throws UnsupportedOperationException"
-    (with-open [m (base/->accelerate-matrix [[1 2] [3 4]])]
-      (is (thrown? UnsupportedOperationException
-                   (mp/inverse m))
-          "inverse should throw as it's deferred to Phase 3"))))
+  (testing "determinant of identity matrix is 1"
+    (with-open [m (base/->accelerate-matrix [[1 0] [0 1]])]
+      (is (approx= 1.0 (mp/determinant m) 1e-10)
+          "determinant of identity should be 1")))
+
+  (testing "determinant of singular matrix is 0"
+    (with-open [m (base/->accelerate-matrix [[1 2] [2 4]])]
+      (is (approx= 0.0 (mp/determinant m) 1e-10)
+          "determinant of singular matrix should be 0"))))
+
+(deftest inverse-test
+  (testing "inverse of 2x2 matrix"
+    (with-open [m (base/->accelerate-matrix [[4 7] [2 6]])
+                m-inv (mp/inverse m)]
+      ;; Verify A * A^-1 = I
+      (with-open [I (mp/matrix-multiply m m-inv)]
+        (is (approx= 1.0 (base/mget I 0 0) 1e-10))
+        (is (approx= 0.0 (base/mget I 0 1) 1e-10))
+        (is (approx= 0.0 (base/mget I 1 0) 1e-10))
+        (is (approx= 1.0 (base/mget I 1 1) 1e-10)))))
+
+  (testing "inverse of identity matrix is identity"
+    (with-open [m (base/->accelerate-matrix [[1 0] [0 1]])
+                m-inv (mp/inverse m)]
+      (is (approx= 1.0 (base/mget m-inv 0 0) 1e-10))
+      (is (approx= 0.0 (base/mget m-inv 0 1) 1e-10))
+      (is (approx= 0.0 (base/mget m-inv 1 0) 1e-10))
+      (is (approx= 1.0 (base/mget m-inv 1 1) 1e-10))))
+
+  (testing "inverse of singular matrix throws exception"
+    (with-open [m (base/->accelerate-matrix [[1 2] [2 4]])]
+      (is (thrown? Exception (mp/inverse m))
+          "inverse of singular matrix should throw"))))
