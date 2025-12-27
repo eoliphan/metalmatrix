@@ -5,6 +5,7 @@
    for comparison, persistence, and threshold checking."
   (:require [criterium.core :as crit]
             [clojure.core.matrix :as m]
+            [clojure.core.matrix.protocols :as mp]
             [clojure.core.matrix.implementations :as impl]))
 
 ;; -----------------------------------------------------------------------------
@@ -267,7 +268,88 @@
                    diag-add (m/scale (m/identity-matrix r) (+ r 1))]
                {:a (m/add m diag-add)}))
     :op (fn [{:keys [a]}] #(m/inverse a))
-    :description "Matrix inverse"}})
+    :description "Matrix inverse"}
+
+   ;; -------------------------------------------------------------------------
+   ;; Phase 3: Linear Algebra Operations
+   ;; -------------------------------------------------------------------------
+
+   :lu
+   {:setup (fn [{:keys [dims]}]
+             (let [[r _] dims]
+               {:a (random-matrix r r)}))  ; Square matrix
+    :op (fn [{:keys [a]}] #(mp/lu a {}))
+    :description "LU decomposition"
+    :phase 3}
+
+   :qr
+   {:setup (fn [{:keys [dims]}]
+             (let [[r c] dims]
+               {:a (random-matrix r c)}))
+    :op (fn [{:keys [a]}] #(mp/qr a {}))
+    :description "QR decomposition"
+    :phase 3}
+
+   :cholesky
+   {:setup (fn [{:keys [dims]}]
+             (let [[r _] dims
+                   ;; Create SPD matrix: A^T * A + diagonal dominance
+                   mat (random-matrix r r)
+                   ata (m/mmul (m/transpose mat) mat)
+                   diag-add (m/scale (m/identity-matrix r) r)]
+               {:a (m/add ata diag-add)}))
+    :op (fn [{:keys [a]}] #(mp/cholesky a {}))
+    :description "Cholesky decomposition"
+    :phase 3}
+
+   :svd
+   {:setup (fn [{:keys [dims]}]
+             (let [[r c] dims]
+               {:a (random-matrix r c)}))
+    :op (fn [{:keys [a]}] #(mp/svd a {}))
+    :description "SVD decomposition"
+    :phase 3}
+
+   ;; NOTE: :eigen skipped - vectorz doesn't implement mp/eigen
+
+   :solve
+   {:setup (fn [{:keys [dims]}]
+             (let [[r _] dims
+                   ;; Create well-conditioned system
+                   A (random-matrix r r)
+                   diag-add (m/scale (m/identity-matrix r) (+ r 1))]
+               {:A (m/add A diag-add)
+                :b (random-vector r)}))
+    :op (fn [{:keys [A b]}] #(mp/solve A b))
+    :description "Linear solve A*x=b"
+    :phase 3}
+
+   :least-squares
+   {:setup (fn [{:keys [dims]}]
+             (let [[r c] dims
+                   ;; Overdetermined: 2r rows, c cols
+                   rows (* 2 r)]
+               {:A (random-matrix rows c)
+                :b (random-vector rows)}))
+    :op (fn [{:keys [A b]}] #(mp/least-squares A b))
+    :description "Least squares solve"
+    :phase 3}
+
+   ;; NOTE: :norm skipped - protocol has different signature
+
+   :rank
+   {:setup (fn [{:keys [dims]}]
+             (let [[r c] dims]
+               {:a (random-matrix r c)}))
+    :op (fn [{:keys [a]}] #(mp/rank a))
+    :description "Matrix rank via SVD"
+    :phase 3}})
+
+;; Phase 3 operation set for convenience
+(def phase-3-ops
+  "Phase 3 linear algebra operations (excludes eigen/norm - vectorz doesn't support)"
+  #{:lu :qr :cholesky :svd :solve :least-squares
+    :inverse :determinant :rank})
 
 (defn bench-operation
   "Benchmark a specific operation at a specific size.

@@ -1,16 +1,17 @@
 (ns metalmatrix.impl.protocols.matrix-ops
-  "Implementation of PMatrixOps protocol (partial) for AccelerateMatrix.
+  "Implementation of PMatrixOps protocol for AccelerateMatrix.
 
    Provides:
    - trace: sum of diagonal elements for square matrices
-
-   Note: determinant and inverse are deferred to Phase 3 (require LU decomposition)"
+   - determinant: via LU decomposition
+   - inverse: via LU + dgetri"
   (:require [clojure.core.matrix.protocols :as mp]
-            [metalmatrix.impl.base :as base])
+            [metalmatrix.impl.base :as base]
+            [metalmatrix.native.lapack :as lapack])
   (:import (metalmatrix.impl.base AccelerateMatrix)))
 
 ;; =============================================================================
-;; PMatrixOps Protocol Implementation (Partial - trace only)
+;; PMatrixOps Protocol Implementation
 ;; =============================================================================
 
 (extend-type AccelerateMatrix
@@ -29,11 +30,33 @@
           sum
           (recur (inc i) (+ sum (base/mget m i i)))))))
 
-  ;; determinant and inverse are deferred to Phase 3
   (determinant [m]
-    (throw (UnsupportedOperationException.
-            "determinant not yet implemented - deferred to Phase 3")))
+    (let [rows (.-rows m)
+          cols (.-cols m)]
+      (when-not (== rows cols)
+        (throw (ex-info "Matrix must be square for determinant"
+                        {:rows rows :cols cols})))
+      ;; Convert to column-major for LAPACK
+      (let [n rows
+            data-arr (double-array (* n n))]
+        (dotimes [j n]
+          (dotimes [i n]
+            (aset data-arr (+ (* j n) i) (base/mget m i j))))
+        (lapack/determinant data-arr n))))
 
   (inverse [m]
-    (throw (UnsupportedOperationException.
-            "inverse not yet implemented - deferred to Phase 3"))))
+    (let [rows (.-rows m)
+          cols (.-cols m)]
+      (when-not (== rows cols)
+        (throw (ex-info "Matrix must be square for inverse"
+                        {:rows rows :cols cols})))
+      (let [n rows
+            data-arr (double-array (* n n))]
+        (dotimes [j n]
+          (dotimes [i n]
+            (aset data-arr (+ (* j n) i) (base/mget m i j))))
+        (let [result (lapack/matrix-inverse data-arr n)]
+          (if (nil? (:inv result))
+            (throw (ex-info "Matrix is singular"
+                            {:info (:info result)}))
+            (base/from-double-array (:inv result) n n)))))))

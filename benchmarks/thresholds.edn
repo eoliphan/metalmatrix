@@ -40,12 +40,20 @@
   :determinant {:min-speedup 2.0 :warn-speedup 3.0}
   :inverse {:min-speedup 2.0 :warn-speedup 3.0}
 
-  ;; Decompositions (when implemented)
+  ;; Decompositions
   :lu {:min-speedup 2.0 :warn-speedup 3.0}
   :qr {:min-speedup 2.0 :warn-speedup 3.0}
   :svd {:min-speedup 2.0 :warn-speedup 3.0}
   :cholesky {:min-speedup 2.0 :warn-speedup 3.0}
-  :eigenvalue {:min-speedup 2.0 :warn-speedup 3.0}}
+  :eigen {:min-speedup 2.0 :warn-speedup 3.0}
+
+  ;; Solvers
+  :solve {:min-speedup 2.0 :warn-speedup 3.0}
+  :least-squares {:min-speedup 1.5 :warn-speedup 2.0}
+
+  ;; Utility operations
+  :norm {:min-speedup 1.5 :warn-speedup 2.0}
+  :rank {:min-speedup 1.5 :warn-speedup 2.0}}
 
  ;; Size-specific overrides (larger matrices should show more benefit)
  :size-adjustments
