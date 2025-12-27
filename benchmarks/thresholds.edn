@@ -1,0 +1,46 @@
+;; Performance thresholds for benchmark assertions
+;; Speedup is measured as: vectorz_time / accelerate_time
+;; A speedup of 2.0 means Accelerate is 2x faster than vectorz
+
+{:defaults
+ {:min-speedup 1.0    ;; Minimum acceptable speedup (fail below this)
+  :warn-speedup 1.5}  ;; Warning threshold (log warning below this)
+
+ :operations
+ {;; BLAS Level 1 (vector operations)
+  :dot {:min-speedup 1.5 :warn-speedup 2.0}
+  :nrm2 {:min-speedup 1.5 :warn-speedup 2.0}
+  :scal {:min-speedup 1.2 :warn-speedup 1.5}
+  :axpy {:min-speedup 1.5 :warn-speedup 2.0}
+
+  ;; BLAS Level 2 (matrix-vector)
+  :gemv {:min-speedup 2.0 :warn-speedup 3.0}
+
+  ;; BLAS Level 3 (matrix-matrix) - should see significant gains
+  :mmul {:min-speedup 3.0 :warn-speedup 5.0}
+  :gemm {:min-speedup 3.0 :warn-speedup 5.0}
+
+  ;; Element-wise operations - may have less advantage due to overhead
+  :add {:min-speedup 1.0 :warn-speedup 1.2}
+  :sub {:min-speedup 1.0 :warn-speedup 1.2}
+  :mul {:min-speedup 1.0 :warn-speedup 1.2}
+  :div {:min-speedup 1.0 :warn-speedup 1.2}
+
+  ;; Matrix operations
+  :transpose {:min-speedup 1.0 :warn-speedup 1.5}
+  :determinant {:min-speedup 2.0 :warn-speedup 3.0}
+  :inverse {:min-speedup 2.0 :warn-speedup 3.0}
+
+  ;; Decompositions (when implemented)
+  :lu {:min-speedup 2.0 :warn-speedup 3.0}
+  :qr {:min-speedup 2.0 :warn-speedup 3.0}
+  :svd {:min-speedup 2.0 :warn-speedup 3.0}
+  :cholesky {:min-speedup 2.0 :warn-speedup 3.0}
+  :eigenvalue {:min-speedup 2.0 :warn-speedup 3.0}}
+
+ ;; Size-specific overrides (larger matrices should show more benefit)
+ :size-adjustments
+ {:small   {:multiplier 0.8}   ;; Small matrices may have less speedup
+  :medium  {:multiplier 1.0}   ;; Baseline
+  :large   {:multiplier 1.2}   ;; Large matrices should be faster
+  :xlarge  {:multiplier 1.3}}} ;; Very large matrices even more so

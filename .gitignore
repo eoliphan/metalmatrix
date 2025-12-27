@@ -149,3 +149,8 @@ projectFilesBackup/
 src/c/*.o
 src/c/a.out
 
+# Benchmark results (except baseline and thresholds)
+benchmarks/results/*.edn
+!benchmarks/results/baseline.edn
+!benchmarks/thresholds.edn
+
