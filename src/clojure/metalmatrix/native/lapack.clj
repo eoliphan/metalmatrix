@@ -11,6 +11,8 @@
   (:import (java.lang.foreign Arena MemorySegment ValueLayout)
            (mm.ffi MethodHandles)))
 
+(set! *warn-on-reflection* true)
+
 ;; =============================================================================
 ;; Internal Helpers
 ;; =============================================================================

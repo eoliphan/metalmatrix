@@ -15,13 +15,15 @@
    The stride (leading dimension) is typically equal to the number of rows,
    but may be larger when working with submatrices or aligned memory."
   (:require [metalmatrix.native.ffi :as ffi])
-  (:import (java.lang.foreign Arena MemorySegment ValueLayout)))
+  (:import (java.lang.foreign Arena MemorySegment ValueLayout ValueLayout$OfDouble)))
+
+(set! *warn-on-reflection* true)
 
 ;; =============================================================================
 ;; Memory Layout Constants
 ;; =============================================================================
 
-(def ^:private ^ValueLayout double-layout
+(def ^:private ^ValueLayout$OfDouble double-layout
   "The memory layout for a 64-bit double value."
   ValueLayout/JAVA_DOUBLE)
 
@@ -64,8 +66,8 @@
       (for [i (range rows)]
         (vec (for [j (range cols)]
                (if column-major?
-                 (.getAtIndex data double-layout (+ (* j stride) i))
-                 (.getAtIndex data double-layout (+ (* i stride) j))))))))
+                 (.getAtIndex data double-layout (long (+ (* j stride) i)))
+                 (.getAtIndex data double-layout (long (+ (* i stride) j)))))))))
 
   java.lang.AutoCloseable
   (close [_]
@@ -122,7 +124,7 @@
         stride (.-stride m)
         column-major? (.-column-major? m)
         idx (linear-index row col stride column-major?)]
-    (.getAtIndex data double-layout idx)))
+    (.getAtIndex data ^ValueLayout$OfDouble double-layout idx)))
 
 (defn mset!
   "Set the element at position (row, col) in the matrix.
@@ -140,7 +142,7 @@
         stride (.-stride m)
         column-major? (.-column-major? m)
         idx (linear-index row col stride column-major?)]
-    (.setAtIndex data double-layout idx value)
+    (.setAtIndex data ^ValueLayout$OfDouble double-layout idx value)
     nil))
 
 ;; =============================================================================
@@ -244,12 +246,12 @@
   [data & {:keys [column-major? arena]
            :or {column-major? true}}]
   (let [own-arena? (nil? arena)
-        arena (or arena (Arena/ofShared))
+        ^Arena arena (or arena (Arena/ofShared))
         [arr rows cols] (if column-major?
                           (nested-vectors->column-major-doubles data)
                           (nested-vectors->row-major-doubles data))
         stride (if column-major? rows cols)
-        segment (.allocateFrom arena double-layout ^doubles arr)]
+        segment (.allocateFrom arena ^ValueLayout$OfDouble double-layout ^doubles arr)]
     (AccelerateMatrix. segment rows cols stride
                        (when own-arena? arena)  ; Only store arena if we own it
                        column-major?)))
@@ -297,11 +299,11 @@
   (let [rows (long rows)
         cols (long cols)
         own-arena? (nil? arena)
-        arena (or arena (Arena/ofShared))
+        ^Arena arena (or arena (Arena/ofShared))
         n (* rows cols)
         stride (if column-major? rows cols)
         arr (double-array n 1.0)
-        segment (.allocateFrom arena double-layout ^doubles arr)]
+        segment (.allocateFrom arena ^ValueLayout$OfDouble double-layout ^doubles arr)]
     (AccelerateMatrix. segment rows cols stride
                        (when own-arena? arena)
                        column-major?)))
@@ -347,9 +349,9 @@
         rows (long rows)
         cols (long cols)
         own-arena? (nil? arena)
-        arena (or arena (Arena/ofShared))
+        ^Arena arena (or arena (Arena/ofShared))
         stride (long (or stride (if column-major? rows cols)))
-        segment (.allocateFrom arena double-layout arr)]
+        segment (.allocateFrom arena ^ValueLayout$OfDouble double-layout ^doubles arr)]
     (AccelerateMatrix. segment rows cols stride
                        (when own-arena? arena)
                        column-major?)))

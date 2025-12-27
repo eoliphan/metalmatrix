@@ -3,7 +3,10 @@
 
    Provides Clojure-friendly wrappers around Java 21's Foreign Function & Memory API
    for native code interop with the Accelerate framework."
-  (:import (java.lang.foreign Arena MemorySegment ValueLayout MemoryLayout)))
+  (:import (java.lang.foreign Arena MemorySegment ValueLayout MemoryLayout
+                              ValueLayout$OfDouble ValueLayout$OfInt)))
+
+(set! *warn-on-reflection* true)
 
 ;; =============================================================================
 ;; Arena Helpers
@@ -41,7 +44,7 @@
 ;; Memory Segment Utilities
 ;; =============================================================================
 
-(def ^:private ^ValueLayout double-layout
+(def ^:private ^ValueLayout$OfDouble double-layout
   "The memory layout for a 64-bit double value."
   ValueLayout/JAVA_DOUBLE)
 
@@ -58,7 +61,7 @@
 
    Returns: MemorySegment"
   ^MemorySegment [^Arena arena ^long n]
-  (.allocate arena (* n double-size) (.byteAlignment double-layout)))
+  (.allocate arena (long (* n double-size)) (long (.byteAlignment double-layout))))
 
 (defn segment-get-double
   "Get the double value at the given index in the memory segment.
@@ -123,7 +126,7 @@
 ;; Integer Memory Segment Utilities
 ;; =============================================================================
 
-(def ^:private ^ValueLayout int-layout
+(def ^:private ^ValueLayout$OfInt int-layout
   "The memory layout for a 32-bit int value."
   ValueLayout/JAVA_INT)
 
@@ -141,9 +144,9 @@
 
    Returns: MemorySegment"
   (^MemorySegment [^Arena arena]
-   (.allocate arena int-size (.byteAlignment int-layout)))
+   (.allocate arena (long int-size) (long (.byteAlignment int-layout))))
   (^MemorySegment [^Arena arena ^long value]
-   (.allocateFrom arena int-layout (int value))))
+   (.allocateFrom arena ^ValueLayout$OfInt int-layout (int value))))
 
 (defn allocate-ints
   "Allocate a memory segment for n ints in the given arena.
@@ -154,7 +157,7 @@
 
    Returns: MemorySegment"
   ^MemorySegment [^Arena arena ^long n]
-  (.allocate arena (* n int-size) (.byteAlignment int-layout)))
+  (.allocate arena (long (* n int-size)) (long (.byteAlignment int-layout))))
 
 (defn segment-get-int
   "Get the int value at the given index in the memory segment.

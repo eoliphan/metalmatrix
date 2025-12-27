@@ -10,6 +10,8 @@
   (:import (java.lang.foreign MemorySegment)
            (mm.ffi MethodHandles)))
 
+(set! *warn-on-reflection* true)
+
 ;; =============================================================================
 ;; Internal Helpers
 ;; =============================================================================
