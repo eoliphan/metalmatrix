@@ -2,7 +2,15 @@
   "Criterium-based benchmarking for statistically rigorous performance measurement.
 
    Provides wrappers around criterium that return structured results suitable
-   for comparison, persistence, and threshold checking."
+   for comparison, persistence, and threshold checking.
+
+   Supports three implementations:
+   - :accelerate - CPU with Apple Accelerate BLAS/LAPACK
+   - :vectorz    - Pure Java vectorz-clj implementation
+   - :metal      - GPU with Metal Performance Shaders (MPS)
+
+   For Metal benchmarks, see also metalmatrix.metal.benchmark-test for
+   GPU-specific benchmarks including crossover point analysis."
   (:require [criterium.core :as crit]
             [clojure.core.matrix :as m]
             [clojure.core.matrix.protocols :as mp]
@@ -442,6 +450,231 @@
                    (name faster))))
 
 ;; -----------------------------------------------------------------------------
+;; Metal GPU Benchmarks
+;; -----------------------------------------------------------------------------
+
+(defn metal-available?
+  "Check if Metal GPU is available for benchmarks."
+  []
+  (try
+    (require 'metalmatrix.dispatch)
+    (let [dispatch-ns (find-ns 'metalmatrix.dispatch)
+          avail-fn (ns-resolve dispatch-ns 'metal-available?)]
+      (and avail-fn (avail-fn)))
+    (catch Exception _ false)))
+
+(defn metal-random-matrix
+  "Create a random MetalMatrix for benchmarking.
+   Returns a MetalMatrix instance with GPU-resident data."
+  [rows cols]
+  (require 'metalmatrix.impl.metal)
+  (require 'metalmatrix.dispatch)
+  (let [metal-ns (find-ns 'metalmatrix.impl.metal)
+        ->metal-matrix (ns-resolve metal-ns '->metal-matrix)
+        dispatch-ns (find-ns 'metalmatrix.dispatch)
+        get-device (ns-resolve dispatch-ns 'get-device)
+        data (vec (repeatedly rows #(vec (repeatedly cols rand))))]
+    (->metal-matrix data :device (get-device))))
+
+(def metal-operations
+  "Metal-specific benchmark operations.
+   These use GPU acceleration via MPS."
+
+  {:metal-mmul
+   {:setup (fn [{:keys [dims]}]
+             (let [[r c] dims]
+               {:a (metal-random-matrix r c)
+                :b (metal-random-matrix c r)}))
+    :op (fn [{:keys [a b]}]
+          ;; Use MPS matrix multiply
+          (require 'metalmatrix.metal.mps)
+          (require 'metalmatrix.dispatch)
+          (let [mps-ns (find-ns 'metalmatrix.metal.mps)
+                dispatch-ns (find-ns 'metalmatrix.dispatch)
+                matrix-multiply (ns-resolve mps-ns 'matrix-multiply)
+                get-device (ns-resolve dispatch-ns 'get-device)
+                get-queue (ns-resolve dispatch-ns 'get-queue)
+                device (get-device)
+                queue (get-queue)
+                a-data (vec (seq a))
+                b-data (vec (seq b))]
+            #(matrix-multiply device queue a-data b-data)))
+    :description "GPU matrix multiplication via MPS"
+    :phase 5}
+
+   :metal-construct
+   {:setup (fn [{:keys [dims]}]
+             (let [[r c] dims]
+               {:data (random-nested-vectors r c)}))
+    :op (fn [{:keys [data]}]
+          (require 'metalmatrix.impl.metal)
+          (require 'metalmatrix.dispatch)
+          (let [metal-ns (find-ns 'metalmatrix.impl.metal)
+                ->metal-matrix (ns-resolve metal-ns '->metal-matrix)
+                dispatch-ns (find-ns 'metalmatrix.dispatch)
+                get-device (ns-resolve dispatch-ns 'get-device)
+                device (get-device)]
+            #(->metal-matrix data :device device)))
+    :description "MetalMatrix construction (CPU->GPU transfer)"
+    :phase 5}
+
+   :metal-access
+   {:setup (fn [{:keys [dims]}]
+             (let [[r c] dims
+                   mat (metal-random-matrix r c)
+                   ;; Pre-generate indices for access
+                   indices (vec (repeatedly 100 #(vector (rand-int r) (rand-int c))))]
+               {:mat mat :indices indices}))
+    :op (fn [{:keys [mat indices]}]
+          (require 'metalmatrix.impl.metal)
+          (let [metal-ns (find-ns 'metalmatrix.impl.metal)
+                mget (ns-resolve metal-ns 'mget)]
+            #(doseq [[i j] indices]
+               (mget mat i j))))
+    :description "MetalMatrix random element access (100 accesses)"
+    :phase 5}
+
+   :metal-to-vectors
+   {:setup (fn [{:keys [dims]}]
+             (let [[r c] dims]
+               {:mat (metal-random-matrix r c)}))
+    :op (fn [{:keys [mat]}]
+          #(vec (seq mat)))
+    :description "MetalMatrix to nested vectors (GPU->CPU transfer)"
+    :phase 5}})
+
+(defn bench-metal-operation
+  "Benchmark a Metal-specific operation.
+
+   Arguments:
+   - operation: Metal operation keyword (:metal-mmul, :metal-construct, etc.)
+   - size-key: Size keyword (:small, :medium, :large, :xlarge)
+   - opts: Benchmark options
+
+   Returns structured result map or nil if Metal unavailable."
+  [operation size-key & [{:as opts}]]
+  (when (metal-available?)
+    (let [{:keys [setup op description]} (get metal-operations operation)
+          size-spec (get size-specs size-key)]
+      (when-not setup
+        (throw (ex-info "Unknown Metal operation" {:operation operation})))
+      (when-not size-spec
+        (throw (ex-info "Unknown size" {:size size-key})))
+      (let [setup-data (setup size-spec)
+            thunk (op setup-data)
+            result (bench-expr thunk (merge {:quick? *quick-bench*} opts))]
+        (assoc result
+               :operation operation
+               :size size-key
+               :description description
+               :implementation :metal)))))
+
+(defn compare-cpu-gpu
+  "Compare CPU (Accelerate) vs GPU (Metal) for an operation.
+
+   Returns comparison result with speedup calculation,
+   or nil if Metal unavailable."
+  [cpu-operation metal-operation size-key & [{:as opts}]]
+  (when (metal-available?)
+    (let [{cpu-setup :setup cpu-op :op} (get operations cpu-operation)
+          {metal-setup :setup metal-op :op} (get metal-operations metal-operation)
+          size-spec (get size-specs size-key)]
+      (when-not cpu-setup
+        (throw (ex-info "Unknown CPU operation" {:operation cpu-operation})))
+      (when-not metal-setup
+        (throw (ex-info "Unknown Metal operation" {:operation metal-operation})))
+
+      ;; Run CPU benchmark
+      (binding [impl/*matrix-implementation* :accelerate]
+        (let [cpu-setup-data (cpu-setup size-spec)
+              cpu-thunk (cpu-op cpu-setup-data)
+              cpu-result (bench-expr cpu-thunk (merge {:quick? *quick-bench*} opts))
+
+              ;; Run Metal benchmark
+              metal-setup-data (metal-setup size-spec)
+              metal-thunk (metal-op metal-setup-data)
+              metal-result (bench-expr metal-thunk (merge {:quick? *quick-bench*} opts))
+
+              speedup (/ (:mean-ns cpu-result) (:mean-ns metal-result))]
+          {:cpu (assoc cpu-result :operation cpu-operation :implementation :accelerate)
+           :gpu (assoc metal-result :operation metal-operation :implementation :metal)
+           :speedup speedup
+           :gpu-faster? (> speedup 1.0)
+           :size size-key})))))
+
+(defn compare-three-impls
+  "Compare all three implementations: accelerate, vectorz, and metal.
+
+   Returns map with results for each implementation and pairwise speedups."
+  [operation size-key & [{:as opts}]]
+  (let [size-spec (get size-specs size-key)
+        {:keys [setup op]} (get operations operation)
+        opts (merge {:quick? *quick-bench*} opts)]
+    (when-not setup
+      (throw (ex-info "Unknown operation" {:operation operation})))
+
+    (let [;; Accelerate benchmark
+          accel-result (binding [impl/*matrix-implementation* :accelerate]
+                         (let [data (setup size-spec)
+                               thunk (op data)]
+                           (bench-expr thunk opts)))
+
+          ;; Vectorz benchmark
+          vectorz-result (binding [impl/*matrix-implementation* :vectorz]
+                           (let [data (setup size-spec)
+                                 thunk (op data)]
+                             (bench-expr thunk opts)))
+
+          ;; Metal benchmark (if available)
+          metal-operation (keyword (str "metal-" (name operation)))
+          metal-result (when (and (metal-available?)
+                                  (contains? metal-operations metal-operation))
+                         (let [{:keys [setup op]} (get metal-operations metal-operation)
+                               data (setup size-spec)
+                               thunk (op data)]
+                           (bench-expr thunk opts)))]
+
+      {:operation operation
+       :size size-key
+       :accelerate (assoc accel-result :implementation :accelerate)
+       :vectorz (assoc vectorz-result :implementation :vectorz)
+       :metal (when metal-result (assoc metal-result :implementation :metal))
+       :speedups
+       {:accel-vs-vectorz (/ (:mean-ns vectorz-result) (:mean-ns accel-result))
+        :accel-vs-metal (when metal-result
+                          (/ (:mean-ns accel-result) (:mean-ns metal-result)))
+        :vectorz-vs-metal (when metal-result
+                            (/ (:mean-ns vectorz-result) (:mean-ns metal-result)))}})))
+
+(defn print-three-impl-comparison
+  "Pretty-print a three-implementation comparison."
+  [{:keys [operation size accelerate vectorz metal speedups]}]
+  (println)
+  (println (format "=== %s @ %s ===" (name operation) (name size)))
+  (println (format "  Accelerate: %s (+/- %s)"
+                   (format-ns (:mean-ns accelerate))
+                   (format-ns (:std-dev-ns accelerate))))
+  (println (format "  Vectorz:    %s (+/- %s)"
+                   (format-ns (:mean-ns vectorz))
+                   (format-ns (:std-dev-ns vectorz))))
+  (when metal
+    (println (format "  Metal GPU:  %s (+/- %s)"
+                     (format-ns (:mean-ns metal))
+                     (format-ns (:std-dev-ns metal)))))
+  (println)
+  (println "  Speedups:")
+  (println (format "    Accelerate vs Vectorz: %.2fx (Accelerate %s)"
+                   (:accel-vs-vectorz speedups)
+                   (if (> (:accel-vs-vectorz speedups) 1) "faster" "slower")))
+  (when (:accel-vs-metal speedups)
+    (println (format "    Accelerate vs Metal:   %.2fx (Metal %s)"
+                     (:accel-vs-metal speedups)
+                     (if (> (:accel-vs-metal speedups) 1) "faster" "slower")))
+    (println (format "    Vectorz vs Metal:      %.2fx (Metal %s)"
+                     (:vectorz-vs-metal speedups)
+                     (if (> (:vectorz-vs-metal speedups) 1) "faster" "slower")))))
+
+;; -----------------------------------------------------------------------------
 ;; REPL Utilities
 ;; -----------------------------------------------------------------------------
 
@@ -458,4 +691,17 @@
   (quick-bench (Thread/sleep 10))
 
   ;; Full benchmark with criterium stats
-  (bench (Thread/sleep 10)))
+  (bench (Thread/sleep 10))
+
+  ;; Metal-specific benchmarks
+  (bench-metal-operation :metal-mmul :medium)
+
+  ;; Compare CPU vs GPU
+  (compare-cpu-gpu :mmul :metal-mmul :medium)
+
+  ;; Compare all three implementations
+  (print-three-impl-comparison
+   (compare-three-impls :mmul :medium))
+
+  ;; Check Metal availability
+  (metal-available?))

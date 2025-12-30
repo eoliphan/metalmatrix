@@ -34,13 +34,18 @@
     :default nil
     :parse-fn #(set (map keyword (str/split % #",")))]
 
-   ["-a" "--impl-a IMPL" "First implementation (default: accelerate)"
+   ["-a" "--impl-a IMPL" "First implementation: accelerate, vectorz, or metal (default: accelerate)"
     :default :accelerate
-    :parse-fn keyword]
+    :parse-fn keyword
+    :validate [#{:accelerate :vectorz :metal} "Must be accelerate, vectorz, or metal"]]
 
-   ["-b" "--impl-b IMPL" "Second implementation (default: vectorz)"
+   ["-b" "--impl-b IMPL" "Second implementation: accelerate, vectorz, or metal (default: vectorz)"
     :default :vectorz
-    :parse-fn keyword]
+    :parse-fn keyword
+    :validate [#{:accelerate :vectorz :metal} "Must be accelerate, vectorz, or metal"]]
+
+   [nil "--three-way" "Compare all three implementations (accelerate, vectorz, metal)"
+    :default false]
 
    ["-q" "--quick" "Use quick-bench for faster iteration"
     :default false]
@@ -73,16 +78,27 @@
         "Options:"
         options-summary
         ""
+        "Implementations:"
+        "  :accelerate - CPU with Apple Accelerate BLAS/LAPACK"
+        "  :vectorz    - Pure Java vectorz-clj"
+        "  :metal      - GPU with Metal Performance Shaders (MPS)"
+        ""
         "Operations:"
         "  Phase 1: construct, access, mutate, clone, convert (foundational)"
         "  Phase 2: dot, nrm2, add, sub, mul, scale, mmul, transpose, determinant, inverse"
+        "  Phase 5: metal-mmul, metal-construct, metal-access, metal-to-vectors (GPU)"
         "Sizes: small (10x10), medium (100x100), large (500x500), xlarge (1000x1000)"
         ""
         "Examples:"
-        "  clj -M:benchmark                        # Full suite"
+        "  clj -M:benchmark                        # Full suite (accelerate vs vectorz)"
+        "  clj -M:benchmark --impl-a accelerate --impl-b metal  # CPU vs GPU"
+        "  clj -M:benchmark --three-way --ops mmul              # Compare all three"
         "  clj -M:benchmark --ops mmul,dot         # Specific operations"
         "  clj -M:benchmark --quick --ops mmul     # Quick benchmark"
-        "  clj -M:benchmark --save-baseline        # Create baseline"]
+        "  clj -M:benchmark --save-baseline        # Create baseline"
+        ""
+        "For GPU-specific benchmarks (crossover analysis, throughput, etc.):"
+        "  clj -M:metal-benchmark                  # Run Metal GPU benchmark suite"]
        (str/join \newline)))
 
 ;; -----------------------------------------------------------------------------
@@ -135,6 +151,34 @@
           (println (format "%.2fx" (:speedup result)))
           result)))))
 
+(defn run-three-way-suite
+  "Run a three-way comparison: accelerate vs vectorz vs metal.
+
+   Returns a sequence of three-way comparison results."
+  [{:keys [ops sizes quick verbose] :as opts}]
+  (let [operations (or ops default-operations)
+        size-set (or sizes default-sizes)]
+    (println "\nThree-Way Benchmark Suite: Accelerate vs Vectorz vs Metal")
+    (println (format "Operations: %s" (str/join ", " (map name operations))))
+    (println (format "Sizes: %s" (str/join ", " (map name size-set))))
+    (when quick
+      (println "(Using quick-bench mode)"))
+    (println (str (apply str (repeat 70 "="))))
+    (println)
+
+    (for [size (sort-by {:small 0 :medium 1 :large 2 :xlarge 3} size-set)
+          operation (sort operations)]
+      (do
+        (print (format "  %s @ %s... " (name operation) (name size)))
+        (flush)
+        (let [result (crit/compare-three-impls operation size {:quick? quick})]
+          (println (format "Accel: %.2fx over Vectorz%s"
+                           (get-in result [:speedups :accel-vs-vectorz])
+                           (if-let [metal-speedup (get-in result [:speedups :accel-vs-metal])]
+                             (format ", Metal: %.2fx over Accel" metal-speedup)
+                             "")))
+          result)))))
+
 ;; -----------------------------------------------------------------------------
 ;; Main Entry Point
 ;; -----------------------------------------------------------------------------
@@ -144,8 +188,10 @@
 
    Returns exit code: 0 for success, 1 for threshold failures."
   [opts]
-  (let [;; Run benchmarks
-        results (doall (run-benchmark-suite opts))
+  (let [;; Run benchmarks (either three-way or two-way)
+        results (doall (if (:three-way opts)
+                         (run-three-way-suite opts)
+                         (run-benchmark-suite opts)))
 
         ;; Create result set
         result-set (history/create-result-set
